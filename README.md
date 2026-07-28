@@ -14,6 +14,17 @@ https://github.com/user-attachments/assets/a55a3dec-eee8-4c38-9aef-855a1023afbc
 
 If the player does not render in your GitHub client, open the file directly: [`assets/rag-demo.mp4`](assets/rag-demo.mp4).
 
+
+## New
+
+Based on the RAG, I created ACC skill to create CDE folder structure based on RAG result
+
+
+https://github.com/user-attachments/assets/d215a582-a9a2-4c7a-a03b-119628a65bca
+
+
+
+
 ## Three source RAGs
 
 The three tracks are **physically isolated** (separate Chroma collections / chunk stores). Embeddings are never merged into one collection. Hybrid mode only combines retrieved chunks after retrieval, with numbered citations.
