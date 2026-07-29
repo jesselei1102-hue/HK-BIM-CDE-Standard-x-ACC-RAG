@@ -239,6 +239,34 @@
       "zh": "Civil 什么时候用 EMSD_Code，什么时候用 AssetClass？",
       "track": "playbook",
       "capability": "project_template"
+    },
+    {
+      "id": "canned_start_hk_bim",
+      "en": "How do I start a Hong Kong BIM project?",
+      "zh": "如何开始一个香港的 BIM Project？",
+      "track": "meta",
+      "capability": null
+    },
+    {
+      "id": "canned_acc_first_step",
+      "en": "What is the first step to land an HK BIM project on ACC?",
+      "zh": "用 ACC 落地香港 BIM 项目，第一步做什么？",
+      "track": "meta",
+      "capability": null
+    },
+    {
+      "id": "canned_how_to_ask",
+      "en": "How should I phrase questions to get better answers?",
+      "zh": "我该怎么提问才更容易得到有用答案？",
+      "track": "meta",
+      "capability": null
+    },
+    {
+      "id": "canned_what_can_you_do",
+      "en": "What can you do?",
+      "zh": "你能做什么？",
+      "track": "meta",
+      "capability": null
     }
   ]
 }

@@ -631,10 +631,7 @@ class HybridOrchestrator:
         record_turn: bool = True,
     ) -> OrchestratorResult:
         from rag.generation import Answer
-        from rag.orchestrator.capabilities_help import (
-            build_capabilities_help,
-            is_capabilities_help_question,
-        )
+        from rag.orchestrator.canned_answers import match_canned_answer
         from rag.orchestrator.followup import (
             rewrite_followup_query,
             turns_as_untrusted_context,
@@ -709,7 +706,10 @@ class HybridOrchestrator:
                 )
             return result
 
-        if is_capabilities_help_question(original_question):
+        canned = match_canned_answer(
+            original_question, answer_lang=answer_lang
+        )
+        if canned is not None:
             decision = IntentDecision(
                 track="meta",
                 capability=None,
@@ -719,18 +719,11 @@ class HybridOrchestrator:
                 has_product_signal=False,
                 has_industry_signal=False,
                 has_playbook_signal=False,
-                reason="capabilities_help",
+                reason=f"canned_{canned.entry.category}_{canned.entry.id}",
             )
-            text = (
-                "(仅检索模式，未调用生成模型)\n\n"
-                + build_capabilities_help(
-                    question=original_question, answer_lang=answer_lang
-                )
-                if no_generate
-                else build_capabilities_help(
-                    question=original_question, answer_lang=answer_lang
-                )
-            )
+            text = canned.answer
+            if no_generate:
+                text = "(仅检索模式，未调用生成模型)\n\n" + text
             return _finish(
                 OrchestratorResult(
                     track="meta",
@@ -738,7 +731,7 @@ class HybridOrchestrator:
                         question=original_question,
                         answer=text,
                         contexts=[],
-                        model="capabilities_help",
+                        model=f"canned:{canned.entry.id}",
                     ),
                     chunks_docs=[],
                     chunks_industry=[],
@@ -746,6 +739,7 @@ class HybridOrchestrator:
                     merged=None,
                     debug=OrchestratorDebug(intent=decision),
                     validation_ok=True,
+                    suggested_followups=list(canned.followups),
                 )
             )
 

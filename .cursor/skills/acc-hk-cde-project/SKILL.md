@@ -1,244 +1,224 @@
 ---
 name: acc-hk-cde-project
 description: >-
-  Plan and create Autodesk Construction Cloud (ACC) projects using Hong Kong
-  CDE / ISO 19650 playbook guidance. Use when the user asks to create an HK CDE
-  project, ACC folder tree (WIP/Shared/Published/Archive), project template
-  setup, or folder permissions for a Hong Kong BIM/CDE workflow.
+  Retrieve a Hong Kong CDE folder structure from local RAG, then prepare ACC
+  folder creation. Use when the user asks to create, plan, or recommend an ACC
+  folder directory for an HK BIM/CDE project.
 ---
 
-# ACC HK CDE Project
+# Retrieve an HK CDE Folder Plan
 
-Help the user create an ACC project that follows Hong Kong CDE practice.
+Agent-oriented full workflow reference: [`docs/acc-hk-cde-folder-workflow.md`](../../../docs/acc-hk-cde-folder-workflow.md)
 
-You are an execution agent, not a chatbot that only explains concepts.
-Always: **plan from local knowledge first → confirm → then call ACC/APS APIs**.
+## 0. Opening introduction (required)
 
-## When to use
+When this skill is invoked, **start in English** with a short introduction.
+Do not run any commands in this opening turn.
 
-Use this skill when the user wants to:
+Use this template (adapt naturally; keep the meaning):
 
-- create an ACC / Autodesk Docs project for HK CDE
-- build WIP / Shared / Published / Archive folder structure
-- apply playbook permissions
-- turn playbook/standards guidance into a real ACC project
+> I'm the **ACC × HK CDE Folder** skill. I help you plan and create Hong Kong
+> CDE-compliant folder structures in Autodesk Construction Cloud (ACC).
+>
+> I can:
+> - retrieve a **sourced folder plan** from the local HK CDE / Playbook knowledge base
+> - walk you through **APS login**, hub/project selection, dry-run, folder creation,
+>   and verification under `Project Files`
+>
+> Would you like to plan or create a **CDE folder structure** for an ACC project?
+> If so, tell me the project type (e.g. buildings, civil) and what you need.
+>
+> You can also ask other questions about HK CDE or ACC — I'm happy to help with
+> general guidance. Only **folder-structure planning and ACC folder creation**
+> can continue through the full workflow; other topics stop before any create step.
 
-Do **not** use this skill for pure terminology questions with no create/setup intent.
+After the introduction, **stop and wait** for the user's reply.
 
-## Hard rules
+## Interaction rules (mandatory)
 
-1. Never invent ACC menu paths, permission levels, or API fields.
-2. Never execute create/update/delete without explicit user confirmation.
-3. Never print client secrets or access tokens.
-4. Treat chat history as context only, not as ACC source of truth.
-5. Prefer local playbook/RAG knowledge for “what to build”; use ACC APIs for “do it”.
-6. Default to dry-run unless the user clearly asks to execute.
+1. **CDE folder workflow** — if the user wants a folder plan or ACC folder
+   creation, confirm `project_type` when missing, then proceed automatically
+   through RAG, source reading, and plan building. Do not ask for confirmation
+   at every sub-step.
+2. **General CDE/ACC questions** — answer directly; use RAG when helpful. Do
+   not enter the ACC create workflow unless the user later asks for folders.
+3. **User-facing output** — after building the plan, show only a **folder tree
+   under `Project Files`**. Do not show JSON to the user. Keep JSON plan files
+   internal for CLI use when needed.
+4. **Project resolution** — when the user gives a project name, search across
+   hubs with `resolve-project`. Ask whether they mean
+   **"`<project>` in `<hub>`"**; do not ask them to pick a hub first.
+5. **Dry-run** — run automatically once hub, project, and plan are known. Show
+   the dry-run summary, then ask whether to create. Do not ask permission to
+   run dry-run itself.
+6. **Create** — only run `create --confirm` after explicit user approval.
+7. **Do not infer write targets** — never create folders in a project the user
+   has not confirmed, even if the name looks like a test project.
 
-## Inputs to collect before planning
+Do not invent folder trees from model memory.
 
-Ask only for missing items:
+## Workflow phases
 
-- ACC account / hub id
-- region (`US` / `EMEA` / `AUS` / …)
-- project name
-- profile: `buildings` | `civil` | `gc` | `custom`
-- environment: sandbox or production
-- whether write actions are allowed
+1. opening introduction → wait for user
+2. CDE folder intent → confirm `project_type` if missing → run RAG automatically
+3. read cited sources → build plan → show folder tree only
+4. user wants ACC creation → auth if needed → resolve project across hubs
+5. auto dry-run → ask user to create
+6. user confirms → create → verify
 
-If credentials are missing, stop and ask the user to set env vars. Do not guess.
+## 1. CDE folder intent and project type
 
-## Workflow
+For folder planning or ACC creation:
 
-### 1) Build the plan from knowledge
+- If `project_type` is missing, ask one focused question. Do not default to
+  `buildings`.
+- Once `project_type` is known, continue without further pre-RAG confirmation.
+- Default `requested_scope` to `full_project` unless the user specifies a subtree.
 
-Search local project knowledge in this order:
+## 2. Run RAG and build the plan
 
-1. `knowledge/playbook/acc_hk_bim/`
-2. `knowledge/industry/hk_cde/`
-3. existing RAG CLI if indexes are available:
-   - `python ask.py --corpus playbook "<question>"`
-   - `python ask.py --corpus hybrid "<question>"`
-   - `python ask.py --corpus hk_cde "<question>"`
-
-Retrieve at least:
-
-- folder tree
-- permission matrix principles
-- any mandatory vs guidance caveats
-
-Then produce a machine-usable plan:
-
-```json
-{
-  "project": {
-    "name": "",
-    "account_id": "",
-    "region": "",
-    "profile": "buildings|civil|gc|custom"
-  },
-  "folder_tree": [],
-  "permissions": [],
-  "steps": [
-    {"id": "create_project", "action": "create_project", "dry_run": true}
-  ],
-  "sources": [
-    {"track": "playbook|hk_cde|docs", "ref": ""}
-  ],
-  "gaps": []
-}
-```
-
-Show this plan to the user in concise bullet form plus the JSON.
-
-### 2) Wait for confirmation
-
-Before any write call, ask:
-
-> Reply `CONFIRM CREATE` to execute, or tell me what to change.
-
-If the user does not confirm, stop at planning.
-
-### 3) Authenticate
-
-Use Autodesk APS auth.
-
-Typical 2-legged token flow:
+Run immediately after `project_type` is confirmed:
 
 ```bash
-curl -s -X POST "https://developer.api.autodesk.com/authentication/v2/token" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -u "$APS_CLIENT_ID:$APS_CLIENT_SECRET" \
-  -d "grant_type=client_credentials" \
-  -d "scope=data:read data:write data:create account:read account:write"
+.venv/bin/python ask.py \
+  --corpus hybrid \
+  --no-generate \
+  "<standalone query>"
 ```
 
-Notes:
+Template:
 
-- Base URL: `https://developer.api.autodesk.com`
-- Send `Authorization: Bearer <token>`
-- Send region header when required: `x-ads-region: <REGION>`
-- ACC Data Management project ids often use `b.` prefix
-- Choose 3-legged or SSA only if the user says 2-legged is insufficient
-
-If auth fails, stop and report status/scope needs.
-
-### 4) Preflight read checks
-
-Before writing, verify access with read APIs, for example:
-
-- list hubs / accounts
-- list projects in the account
-- confirm target account id and region
-
-If read checks fail, do not proceed to create.
-
-### 5) Execute step by step
-
-Execute only confirmed steps, one dependency chain at a time:
-
-1. create project
-2. create folder tree
-3. set folder permissions
-4. verify by listing created resources
-
-For each step:
-
-- state the API family and purpose
-- show request summary without secrets
-- call API
-- capture returned ids
-- on failure: stop downstream steps and report what already succeeded
-
-Use APS families:
-
-- **Account Admin**: projects, users, companies
-- **Data Management**: hubs, projects, folders, items
-- **Permissions / admin folder permission APIs**: folder access control
-
-If an exact endpoint is uncertain, look it up from Autodesk APS docs or the local Autodesk APS skill/reference before calling. Do not fabricate endpoints.
-
-### 6) Report results
-
-Always finish with:
-
-```markdown
-# HK CDE Project Report
-- Mode: dry-run | execute
-- Project name / id:
-- Account / region:
-- Created folders:
-- Permissions applied:
-- Sources used:
-- Gaps / deviations:
-- Next actions:
+```text
+For a <project_type> project, what complete folder hierarchy should be created
+in ACC to follow the local HK CDE playbook? Return the exact folder names and
+parent-child hierarchy, including WIP, Shared, Published and Archive. Scope:
+<requested_scope>. Additional constraints: <constraints>.
 ```
 
-## Default folder intent for HK CDE
+If hybrid fails, try `playbook` without asking unless the user restricted the
+corpus.
 
-Unless playbook says otherwise for the selected profile, plan around CDE containers:
+Then read the highest-value cited Playbook/HK CDE source in `knowledge/` and
+extract the full hierarchy. Never use the CLI preview alone.
 
-- WIP
-- Shared
-- Published
-- Archive
+Evidence rules:
 
-Apply discipline isolation under WIP when the playbook requires it.
-Do not flatten everything into one open folder.
+1. Prefer Playbook for exact folder names and nesting.
+2. Use HK CDE evidence for requirements and container intent.
+3. Record gaps; do not guess.
 
-## Permission intent
+## 3. Present the folder plan
 
-Follow playbook matrices:
+Show **only** this to the user:
 
-- WIP: task-team isolation where required
-- Shared: controlled review/share access
-- Published: broader approved visibility
-- Archive: retained, restricted write
+```text
+Folder tree (under Project Files):
 
-If playbook and standards conflict, record a gap and ask the user which rule to follow.
+Project Files/
+├── ...
+```
 
-## Dry-run mode
+Optionally note sources in prose (Playbook section, HK CDE reference). Mention
+`gaps` if any.
 
-In dry-run:
+Do **not** print JSON.
 
-- still build the full plan
-- still resolve auth if needed for read-only checks
-- print the exact write actions that would run
-- do not create or modify ACC resources
+End with:
 
-## Failure behavior
+> Folder plan retrieved. No ACC resources were created.
+> Do you want to create this CDE structure on ACC?
 
-| Problem | Action |
-|---------|--------|
-| Missing credentials | Ask user to set env vars; stop |
-| 401/403 | Stop; explain likely scope/role issue |
-| Knowledge gap | Ask user; do not invent structure |
-| Mid-flight API failure | Stop chain; report created ids and recovery options |
-| Production uncertainty | Stay in plan/dry-run until explicit confirmation |
+Save `folder_plan.json` internally when moving to ACC steps.
 
-## Quick command patterns
+## 4. ACC authentication
 
-Knowledge:
+Run only when the user wants ACC folder creation.
 
 ```bash
-python ask.py --corpus playbook "香港总包ACC四容器和权限怎么配"
-python ask.py --corpus hybrid "按港标创建CDE项目需要什么文件夹结构"
+.venv/bin/python scripts/aps_auth_3lo.py status
+.venv/bin/python scripts/aps_auth_3lo.py login
+.venv/bin/python scripts/aps_auth_3lo.py check
 ```
 
-Auth smoke test:
+Required environment variables: `APS_CLIENT_ID`, `APS_CALLBACK_URL`.
+
+## 5. Resolve hub and project
+
+When the user gives a project name:
 
 ```bash
-# after exporting APS_CLIENT_ID / APS_CLIENT_SECRET
-curl -s -X POST "https://developer.api.autodesk.com/authentication/v2/token" \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -u "$APS_CLIENT_ID:$APS_CLIENT_SECRET" \
-  -d "grant_type=client_credentials" \
-  -d "scope=data:read account:read"
+.venv/bin/python scripts/acc_folders.py resolve-project --query "<project name>"
 ```
 
-## Success criteria
+Then ask a direct confirmation, for example:
 
-This skill run succeeds when:
+> Do you mean **test agentic workflow** in **Datech-HK01**?
 
-1. user gets a sourced creation plan, and
-2. either stops cleanly after plan/dry-run, or
-3. after `CONFIRM CREATE`, ACC resources are created and verified with ids in the final report.
+If multiple matches exist, list them and ask which one. Do not ask the user to
+choose a hub before searching.
+
+If only a hub is known:
+
+```bash
+.venv/bin/python scripts/acc_folders.py list-projects --hub-id <hub_id> [--query NAME]
+```
+
+Region comes from the selected hub automatically.
+
+## 6. Dry-run (automatic)
+
+Run without asking first:
+
+```bash
+.venv/bin/python scripts/acc_folders.py dry-run \
+  --hub-id <hub_id> \
+  --project-id <project_id> \
+  --plan <folder_plan.json>
+```
+
+Show the text summary: would create, would skip, blocking errors.
+
+**Stop here.** Ask:
+
+> Ready to create \<N\> folders in **\<project\>** under `Project Files`?
+
+## 7. Create and verify
+
+Only after explicit user approval:
+
+```bash
+.venv/bin/python scripts/acc_folders.py create \
+  --hub-id <hub_id> \
+  --project-id <project_id> \
+  --plan <folder_plan.json> \
+  --confirm
+
+.venv/bin/python scripts/acc_folders.py verify \
+  --hub-id <hub_id> \
+  --project-id <project_id> \
+  --plan <folder_plan.json>
+```
+
+Rules:
+
+1. create only missing folders
+2. skip exact same-name siblings; do not delete, rename, or modify existing
+3. ignore extra ACC folders not in the plan
+4. verify exact name match (case and spaces)
+
+Summarize created, skipped, and verification result in plain language. Do not
+show JSON unless the user asks for machine-readable output.
+
+## Rate limits
+
+Scripts honour APS Data Management per-endpoint rate limits and retry on `429`
+using `Retry-After`. Relevant limits:
+
+| Endpoint | Limit |
+|----------|-------|
+| GET `/hubs`, GET `/projects` | 50/min |
+| GET `/topFolders`, GET `/folders/.../contents` | 300/min |
+| POST `/folders` | 50/min |
+
+Large folder trees take time because folder creation is throttled to stay within
+limits.
