@@ -9,6 +9,8 @@ from .folders import (
     load_folder_plan,
     verify_folder_plan,
 )
+from .token_provider import TokenProvider
+from .aecd_graphql import AECDMGraphqlClient, AecGraphQLError
 
 __all__ = [
     "ApsAuthConfig",
@@ -21,4 +23,7 @@ __all__ = [
     "compute_dry_run",
     "load_folder_plan",
     "verify_folder_plan",
+    "TokenProvider",
+    "AECDMGraphqlClient",
+    "AecGraphQLError",
 ]

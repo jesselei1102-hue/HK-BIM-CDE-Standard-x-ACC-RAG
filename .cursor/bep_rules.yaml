@@ -1,0 +1,22 @@
+project_rules:
+  folder_structure:
+    required_paths:
+      - "01_WIP"
+      - "02_Shared"
+      - "03_Published"
+      - "ISO Standards"
+      - "PM"
+      - "WorkshopXR Datasets"
+    source: "User requirement: naming scope = whole Project Files (derived from actual Project Files top-level folders)"
+  naming_standard:
+    require_conforming: true
+    source: "User requirement: check whether the project applied naming standard"
+  model_element_properties:
+    required_by_category:
+      ANY:
+        - "contains:OmniClass"
+    source: "User requirement: all elements have OmniClass parameter with non-empty value (best-effort project-wide)"
+notes:
+  - "Layer1 folder structure score will run because required_paths are needed for Layer2 scanning."
+  - "Layer4 currently checks project-wide; exact single .rvt targeting may not be strict in this MVP."
+
