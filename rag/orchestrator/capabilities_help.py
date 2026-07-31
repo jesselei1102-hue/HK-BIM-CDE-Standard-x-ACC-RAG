@@ -59,7 +59,7 @@ _HELP_ZH_HANS = """我是本地 **ACC × 港标 RAG 助手**：只根据已入�
 
 ## 我能做什么
 
-1. **Autodesk Docs / ACC 产品操作**  
+1. **Forma Data Management / ACC 产品操作**（原 Autodesk Docs）  
    建文件夹、权限、命名标准、审批流、项目模板、Design Collaboration 等「怎么在界面里做」。
 
 2. **香港 BIM / CDE 标准**  
@@ -74,7 +74,7 @@ _HELP_ZH_HANS = """我是本地 **ACC × 港标 RAG 助手**：只根据已入�
 ## 我不能做什么
 
 - 不能替代合同/法定意见；手册内容是推荐配置，不是 CIC/DEVB 官方模板。  
-- 不能操作你的真实 ACC 账号，也不能保证与线上最新 Docs 帮助 100% 同步。  
+- 不能操作你的真实 ACC 账号，也不能保证与线上最新 Forma Data Management 帮助 100% 同步。  
 - 资料里没有的内容会回答「根据现有资料无法确认」。
 
 ## 可以这样问
@@ -91,7 +91,7 @@ _HELP_ZH_HANT = """我是本地 **ACC × 港標 RAG 助手**：只根據已入�
 
 ## 我能做什麼
 
-1. **Autodesk Docs / ACC 產品操作**  
+1. **Forma Data Management / ACC 產品操作**（原 Autodesk Docs）  
    建資料夾、權限、命名標準、審批流、項目模板、Design Collaboration 等介面操作。
 
 2. **香港 BIM / CDE 標準**  
@@ -106,7 +106,7 @@ _HELP_ZH_HANT = """我是本地 **ACC × 港標 RAG 助手**：只根據已入�
 ## 我不能做什麼
 
 - 不能取代合約／法定意見；手冊是推薦配置，非 CIC/DEVB 官方模板。  
-- 不能操作真實 ACC 帳號，也不保證與線上最新 Docs 說明完全同步。  
+- 不能操作真實 ACC 帳號，也不保證與線上最新 Forma Data Management 說明完全同步。  
 - 資料沒有的內容會回答「根據現有資料無法確認」。
 
 ## 可以這樣問
@@ -123,7 +123,7 @@ _HELP_EN = """I'm the local **ACC × Hong Kong BIM RAG assistant**. Answers are 
 
 ## What I can do
 
-1. **Autodesk Docs / ACC how-tos** — folders, permissions, naming standards, reviews, project templates, Design Collaboration.
+1. **Forma Data Management / ACC how-tos** (formerly Autodesk Docs) — folders, permissions, naming standards, reviews, project templates, Design Collaboration.
 2. **Hong Kong BIM / CDE standards** — CIC, DEVB Harmonisation, ISO 19650 concepts (WIP/Shared/Published), plus BD ADM-19 / ADV-34 and LandsD BIM–GIS guidance.
 3. **Implementation playbook** — recommended ACC setups (folder trees, GC Buildings template, workflows, gaps vs standards).
 4. **Hybrid answers (default)** — **Standards → Playbook → Product steps → Alignment & gaps** in one reply.

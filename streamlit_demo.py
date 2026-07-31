@@ -58,7 +58,7 @@ UI_COPY: dict[str, dict[str, Any]] = {
         "hero_kicker": "Local grounded RAG",
         "hero_sub": (
             "Three-track grounding: Hong Kong BIM/CDE standards · ACC×HK playbook · "
-            "Autodesk Docs. Multi-turn follow-ups rewrite the question, then "
+            "Forma Data Management. Multi-turn follow-ups rewrite the question, then "
             "re-retrieve this turn's evidence."
         ),
         "examples": [
@@ -126,7 +126,7 @@ UI_COPY: dict[str, dict[str, Any]] = {
         "followups_note": "追问每轮都会重新检索。上一轮答案仅作不可信上下文。",
         "hero_kicker": "本地有据可查 RAG",
         "hero_sub": (
-            "三轨 grounding：香港 BIM/CDE 标准 · ACC×HK Playbook · Autodesk Docs。"
+            "三轨 grounding：香港 BIM/CDE 标准 · ACC×HK Playbook · Forma Data Management。"
             "多轮追问会改写问题，并按本轮证据重新检索。"
         ),
         "examples": [

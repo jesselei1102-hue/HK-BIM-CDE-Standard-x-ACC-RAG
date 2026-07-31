@@ -1,6 +1,6 @@
 # HK BIM CDE Standard × ACC RAG
 
-A local three-source RAG system that keeps **Hong Kong BIM / CDE standards**, an **ACC × HK implementation playbook**, and **Autodesk Docs product help** in separate indexes, then orchestrates single-track or hybrid answers by question intent.
+A local three-source RAG system that keeps **Hong Kong BIM / CDE standards**, an **ACC × HK implementation playbook**, and **Forma Data Management** product help (formerly Autodesk Docs) in separate indexes, then orchestrates single-track or hybrid answers by question intent.
 
 Default CLI is `--corpus auto` (intent routing). Use `--corpus hybrid` to force all three tracks. Hybrid answers follow:
 
@@ -33,7 +33,7 @@ The three tracks are **physically isolated** (separate Chroma collections / chun
 |-------|------|----------------|----------------|
 | **1. Standards** | `hk_cde` | Hong Kong industry standards (expanded CIC BIM corpus: General, MEP, UU, Object Guide, Statutory Plans, Dictionary, AM/FM & ZCP case studies, software appendices, BD ADM-19 / ADV-34, LandsD BIM-GIS) with chapter Markdown, authority metadata and alias routing. Production ingest scope=`high`; optional shadow `substantive` | `knowledge/industry/hk_cde/` → `.rag_data/industry_hk_cde/` |
 | **2. Playbook** | `playbook` | ACC × HK implementation handbook: four-container CDE, naming, permissions, approvals, design collaboration, information requirements, and ACC Project Template (GC / Buildings) guidance | `knowledge/playbook/acc_hk_bim/` → `.rag_data/playbook_acc_hk/` |
-| **3. Product (Docs)** | `docs` | Autodesk Docs / ACC official help: folder organization, Naming Standard, permissions, Workflow, Project Template, Model Browser, and related product steps | crawled help → ingest → `.rag_data/` (docs main store) |
+| **3. Product (Forma Data Management)** | `docs` | Forma Data Management official help (formerly Autodesk Docs): folder organization, Naming Standard, permissions, Workflow, Project Template, Model Browser, and related product steps | crawled help → ingest → `.rag_data/` (docs main store) |
 
 Each track also has its own **Query KB (route dictionary)**: maps colloquial / alias terms to preferred sections or URLs for pinning and query rewriting **before** vector search. Route entries themselves **do not** enter the LLM prompt.
 
@@ -53,7 +53,7 @@ flowchart LR
   subgraph Sources["Source corpora"]
     HK["HK standards PDFs<br/>→ knowledge/industry/hk_cde"]
     PB["Playbook Markdown<br/>→ knowledge/playbook/acc_hk_bim"]
-    DOCS["Autodesk Docs help crawl<br/>→ ingest corpus"]
+    DOCS["Forma Data Management help<br/>→ ingest corpus"]
   end
 
   subgraph Indexes["Isolated indexes (.rag_data)"]

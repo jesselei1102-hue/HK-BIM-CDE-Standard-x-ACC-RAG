@@ -99,7 +99,7 @@ python scripts/eval_generation_gate.py
 | ---------- | -------------------------------------------------- |
 | `auto`     | **默认**。意图分流：产品→docs / 港标→hk_cde / 实施→playbook / 复合→hybrid |
 | `hybrid`   | 强制三轨并行检索并作四段答                               |
-| `docs`     | 仅 Autodesk Docs 帮助                                 |
+| `docs`     | 仅 Forma Data Management 帮助（原 Autodesk Docs）      |
 | `hk_cde`   | 仅香港 CDE / CIC / DEVB / BD / LandsD                 |
 | `playbook` | 仅 ACC×港标实施手册                                       |
 
