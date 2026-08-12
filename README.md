@@ -75,9 +75,9 @@ flowchart LR
 
 ### Ask plane (online)
 
-Entry point: `ask.py` / Streamlit → `HybridOrchestrator` (`rag/orchestrator/pipeline.py`).
+Entry points: `./start` / `ask.py` (CLI), `./start-ui` → `python -m web_hybrid.app` (primary Web UI), optional `streamlit_demo.py` → `HybridOrchestrator` (`rag/orchestrator/pipeline.py`).
 
-Multi-turn (REPL / Streamlit session memory only): recent turns rewrite the
+Multi-turn (CLI / Web UI session memory only): recent turns rewrite the
 follow-up into a **standalone retrieval query**, then classify + retrieve again.
 Prior answers are untrusted context for wording only — facts come from this-turn chunks.
 
@@ -90,12 +90,16 @@ flowchart TD
   HIST -->|no / standalone| CL
   RW --> CL[classify_intent<br/>capability + track signals]
 
-  CL --> CORPUS{--corpus}
+  CL --> OOD{out_of_domain?}
+  OOD -->|yes| REFUSE[Refuse in ask<br/>no Docs RAG]
+  OOD -->|no| CORPUS
+
+  CORPUS{--corpus}
   CORPUS -->|docs / hk_cde / playbook| SINGLE[Single-track retrieve<br/>+ capability rewrite / soft prefer]
   CORPUS -->|auto| ROUTE{Classifier track}
   CORPUS -->|hybrid| PARA
   ROUTE -->|docs / hk_cde / playbook| SINGLE
-  ROUTE -->|hybrid| PARA
+  ROUTE -->|hybrid / uncertain| PARA
 
   PARA[Parallel retrieve on 3 tracks] --> NLP[Optional NLP coarse + feature rerank]
   NLP --> PIN[Chunk pin / Docs prefer<br/>by capability]
@@ -114,18 +118,19 @@ flowchart TD
   SINGLE --> GEN[generate_answer]
   GEN --> OUT
   HELP --> OUT
+  REFUSE --> OUT
 ```
 
 ### Multi-turn follow-ups (session memory)
 
-Interactive CLI (`python ask.py` with no question) and Streamlit keep an in-memory `ConversationSession` (not persisted across process restarts).
+Interactive CLI (`./start` / `python ask.py` with no question) and the hybrid Web UI (`./start-ui`) keep an in-memory `ConversationSession` (not persisted across process restarts).
 
 | Step | Behavior |
 |------|----------|
 | Rewrite | Recent ≤4 turns → standalone retrieval query (`rag/orchestrator/followup.py`) |
 | Retrieve | Always re-run classify + RAG this turn; prior URLs are soft hints only (no hard lock) |
 | Generate | Prior answers sit in `<conversation_context_untrusted>`; **facts only from this-turn chunks** |
-| Reset | CLI `/clear`; Streamlit **New conversation** |
+| Reset | CLI `/clear`; Web UI **New conversation** |
 
 History answers may be wrong: they resolve deixis (“那子文件夹呢？”) only and must not be cited as evidence. Eval: `python scripts/eval_conversation.py`.
 
@@ -143,10 +148,11 @@ Query (capability-rewritten when available)
 
 ### 1. Intent and meta Q&A
 
-- **Capabilities help** (e.g. “what can you do”): returns capability text only; `track=meta`; no retrieve, no Ollama.
-- **`classify_intent`**: detects a primary **capability** and track bias (`docs` / `hk_cde` / `playbook` / `hybrid`), then drives retrieval budgets, conditional pinning, and Docs relevance filters.
-- **Semantic routing** (`RAG_SEMANTIC_ROUTER=shadow|on|off`, default `shadow`): local embedding index over multilingual route exemplars in `knowledge/orchestrator_routes.jsonl`. Semantic scores decide **where to search**; answers still come only from retrieved chunks this turn. Regex rules remain as a low-confidence safety net (OOD, meta, high-cost conflicts). In `shadow`, legacy decisions stay live while semantic A/B is logged in debug.
-- **Retrieval-led queries**: hybrid / single-track search uses the user’s standalone question (+ optional lightweight semantic hint), not fixed English templates. Template text is reserved for low-score pin / retry paths.
+- **Capabilities help** (whole-utterance only, e.g. “what can you do” / bare “怎么用”): returns capability text only; `track=meta`; no retrieve, no Ollama. Business questions that merely contain “怎么用” (e.g. EMSD_Code) are **not** meta.
+- **`classify_intent`**: detects a primary **capability** and track bias (`docs` / `hk_cde` / `playbook` / `hybrid` / `out_of_domain`), then drives retrieval budgets, conditional pinning, and Docs relevance filters. **Uncertain** intents default to **`hybrid`** (never `docs_default`). Capability alone does not force Docs-only retrieval for naming-style glossary questions.
+- **Out of domain**: structural OOD (weather / invented codes like ZZ-99 / tax jokes) terminates in `ask()` with a refuse answer — never falls through to Docs RAG.
+- **Semantic routing** (`RAG_SEMANTIC_ROUTER=on|shadow|off`, default **`on`**): local embedding index over multilingual route exemplars in `knowledge/orchestrator_routes.jsonl`. Semantic track scores are authoritative when confident; low confidence → hybrid. Regex remains a high-precision structural gate (product UI markers, small OOD list, Spec operational tokens such as `EMSD_Code`) — **not** an expanding BIM glossary. Prefer adding exemplars over `_INDUSTRY_PATTERNS` (see [`docs/adr-exemplar-not-regex.md`](docs/adr-exemplar-not-regex.md)). Use `shadow` only for A/B logging against legacy.
+- **Retrieval-led queries**: hybrid / single-track search uses the user’s standalone question (+ optional lightweight semantic hint), not fixed English templates. Template text is reserved for true product+standards hybrid or low-score pin / retry paths.
 
 Supported capabilities (single primary label; conflicts use priority order):
 
@@ -185,7 +191,7 @@ Notes:
 4. **Answer priority**:
    - `folder` and `workflow` use **`structured_compose`**: rule-based four sections (reduces small-model drift; workflow answers correctly describe Docs **Action Upon Completion → Copy approved files / Update attributes**).
    - Otherwise **`generate_hybrid_answer`**: enforces the four-section structure; **Route KB never enters the prompt**.
-5. **Validation**: Docs capability keyword prefilter drops overview / Power BI / “What’s New” noise; soft warnings may trigger a regenerate retry. Citation ownership is enforced (Standards→HK, Implementation→Playbook, Product→Docs).
+5. **Validation (strict-out)**: Docs capability keyword prefilter drops overview / Power BI / “What’s New” noise; citation ownership is enforced (Standards→HK, Implementation→Playbook, Product→Docs). Authority overclaim and cross-track cites are **hard** fails; soft warnings may trigger one regenerate retry. Weak tracks are hedged to “cannot confirm” rather than invented steps. Chunks are labeled with `source_track` in the partitioned context.
 6. **Language**: section headers follow the question language (EN / zh-Hans / zh-Hant).
 
 ### 4. Optional NLP coarse filter + feature rerank
@@ -246,6 +252,8 @@ python scripts/eval_hk_cde_coverage.py
 python scripts/eval_playbook_acc_hk.py
 python scripts/eval_hybrid.py
 python scripts/eval_hybrid_vs_single.py
+# ask()-level routing contract (wide-in / OOD / meta):
+python scripts/eval_ask_track.py
 # latency (retrieve-only):
 python scripts/benchmark_ask.py --corpus hk_cde
 ```
@@ -289,7 +297,8 @@ python -m rag.preflight --require-docs
 ### Ask questions
 
 ```bash
-./start                                          # interactive multi-turn; corpus=auto
+./start                                          # interactive multi-turn CLI; corpus=auto
+./start-ui                                       # HK CDE Assistant Web UI → http://127.0.0.1:8787
 python ask.py "How should Hong Kong CDE folders be set up?"
 python ask.py "file naming standard"
 python ask.py "what can you do"
@@ -311,7 +320,7 @@ python ask.py --corpus playbook "01_WIP discipline folders"
 python ask.py --corpus hybrid "How to configure ACC folder permissions for HK CDE"
 ```
 
-Full CLI reference: [COMMANDS.md](COMMANDS.md). Default `--corpus` is **`auto`** (intent routing). Use `--corpus hybrid` to force all three tracks.
+Full CLI reference: [COMMANDS.md](COMMANDS.md). Default `--corpus` is **`auto`** (intent routing). Use `--corpus hybrid` to force all three tracks. Web UI port: `HYBRID_UI_PORT=8790 ./start-ui`.
 
 ### Rebuild indexes (summary)
 
@@ -344,14 +353,15 @@ PDF extraction and copyright notes: `knowledge/industry/hk_cde/README.md`. Offic
 ## Repository layout
 
 ```text
-ask.py / ingest.py / start   CLI entry points
-streamlit_demo.py            Optional Streamlit web demo
-web_hybrid/                  Dark hybrid web UI (FastAPI + static)
+ask.py / ingest.py / start / start-ui   CLI + Web UI entry points
+web_hybrid/                  Primary Web UI (FastAPI + static) — ./start-ui
+streamlit_demo.py            Optional Streamlit demo
 rag/                         Retrieval, generation, track configs, orchestrator
-knowledge/                   Versioned Markdown corpora + route KBs
+knowledge/                   Versioned Markdown corpora + route KBs / exemplars
+docs/                        Short ADRs (e.g. exemplar-not-regex)
 scripts/                     Extract, ingest, eval, research scripts
-eval/                        Evaluation cases (+ RESULTS.md baseline)
-tests/                       Unit tests (capability / pin / corpus)
+eval/                        Evaluation cases (+ RESULTS.md baseline, ask_track)
+tests/                       Unit tests (capability / pin / routing / corpus)
 output/                      Crawl mirrors and official PDFs (local, gitignored)
 .rag_data/                   Chroma / chunks (local, gitignored)
 ```
@@ -359,11 +369,12 @@ output/                      Crawl mirrors and official PDFs (local, gitignored)
 ## Design principles
 
 1. **Three separate stores**: standards, playbook, and product help have different semantics; one shared collection pollutes retrieval.
-2. **Hybrid synthesizes after retrieve**: each track retrieves independently; then number-merge + four-section writing.
-3. **Route ≠ context**: Query KB / route indexes only select chapters and rewrite queries.
-4. **Capability-aware routing**: classify once, then rewrite, pin/prefer, and validate so Docs stays on actionable pages (not About / What’s New / Power BI drift).
-5. **Small-model friendly**: critical capabilities (`folder`, `workflow`) use structured compose / pinning to cut hallucination and outdated gap claims.
-6. **Traceable**: `[n]` citations map to the merged chunk list so each claim can be checked by track.
+2. **Wide-in / strict-out**: rarely block the right corpus (uncertain → hybrid); enforce source separation after retrieval with labeled evidence + validation.
+3. **Hybrid synthesizes after retrieve**: each track retrieves independently; then number-merge + four-section writing.
+4. **Route ≠ context**: Query KB / route indexes only select chapters and rewrite queries; exemplars beat glossary regex growth.
+5. **Capability-aware routing**: classify once, then rewrite, pin/prefer, and validate so Docs stays on actionable pages (not About / What’s New / Power BI drift). Capability ≠ track.
+6. **Small-model friendly**: critical capabilities (`folder`, `workflow`) use structured compose / pinning to cut hallucination and outdated gap claims.
+7. **Traceable**: `[n]` citations map to the merged chunk list so each claim can be checked by track.
 
 ## License / copyright
 
