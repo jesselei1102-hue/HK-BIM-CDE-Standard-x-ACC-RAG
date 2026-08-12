@@ -142,8 +142,9 @@ def format_partitioned_context(merged: MergedContexts) -> str:
         body = item.chunk.text
         if len(body) > 1800:
             body = body[:1800] + "\n..."
+        # Strict-out：每条证据显式标注 source_track，供生成与校验分区取证
         block = (
-            f"[{item.display_index}] {item.chunk.title}\n"
+            f"[{item.display_index}] source_track={item.track} | {item.chunk.title}\n"
             f"Source: {item.chunk.source_url}\n"
             f"{body}"
         )
@@ -156,11 +157,20 @@ def format_partitioned_context(merged: MergedContexts) -> str:
 
     parts: list[str] = []
     if hk_blocks:
-        parts.append("## HK CDE 资料\n\n" + "\n\n".join(hk_blocks))
+        parts.append(
+            "## HK CDE 资料（仅用于标准要求段；source_track=hk_cde）\n\n"
+            + "\n\n".join(hk_blocks)
+        )
     if playbook_blocks:
-        parts.append("## 实施手册资料\n\n" + "\n\n".join(playbook_blocks))
+        parts.append(
+            "## 实施手册资料（仅用于实施建议段；source_track=playbook）\n\n"
+            + "\n\n".join(playbook_blocks)
+        )
     if docs_blocks:
-        parts.append("## Docs 资料\n\n" + "\n\n".join(docs_blocks))
+        parts.append(
+            "## Docs 资料（仅用于产品操作段；source_track=docs）\n\n"
+            + "\n\n".join(docs_blocks)
+        )
     return "\n\n".join(parts) if parts else "(无资料)"
 
 

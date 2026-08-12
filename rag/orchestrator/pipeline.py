@@ -192,10 +192,22 @@ class HybridOrchestrator:
     ) -> OrchestratorResult:
         decision = intent or classify_intent(question)
         # hybrid 默认：Docs 2、行业/手册各 1；显式 top_k 时三轨同用该值
+        # Phase 4：仅当 hybrid 且存在 industry/playbook 信号（或 naming/folder/permissions
+        # 复合能力）时保证跨轨配额；纯产品问不会走到本函数（track=docs）。
         if top_k is None:
             docs_top = 2
             industry_top = 1
             playbook_top = 1
+            needs_cross = (
+                decision.has_industry_signal
+                or decision.has_playbook_signal
+                or decision.capability
+                in {"folder", "permissions", "naming", "workflow", "roles"}
+            )
+            if needs_cross:
+                docs_top = max(docs_top, 1)
+                industry_top = max(industry_top, 1)
+                playbook_top = max(playbook_top, 1)
         else:
             docs_top = top_k
             industry_top = top_k
@@ -699,7 +711,7 @@ class HybridOrchestrator:
                 record_turn
                 and session is not None
                 and not no_generate
-                and result.track != "meta"
+                and result.track not in {"meta", "out_of_domain"}
             ):
                 self._record_conversation_turn(
                     session,
@@ -822,7 +834,10 @@ class HybridOrchestrator:
             )
         elif force_track == "hybrid":
             decision = classify_intent(q)
-            if decision.track != "hybrid":
+            # Forced hybrid must not swallow a clear OOD refuse.
+            if decision.track == "out_of_domain":
+                pass
+            elif decision.track != "hybrid":
                 from rag.orchestrator.classify import (
                     _fallback_queries,
                     capability_template_by_key,
@@ -869,6 +884,38 @@ class HybridOrchestrator:
             ):
                 # Keep classifier result when it has strong opposing signals.
                 pass
+
+        # OOD must terminate in ask() — never fall through to Docs RAG.
+        if decision.track == "out_of_domain":
+            from rag.orchestrator.ood import out_of_domain_refuse_answer
+
+            refuse_text = (
+                "(仅检索模式，未调用生成模型)\n\n"
+                + out_of_domain_refuse_answer(
+                    original_question, answer_lang=answer_lang
+                )
+                if no_generate
+                else out_of_domain_refuse_answer(
+                    original_question, answer_lang=answer_lang
+                )
+            )
+            return _finish(
+                OrchestratorResult(
+                    track="out_of_domain",
+                    answer=Answer(
+                        question=original_question,
+                        answer=refuse_text,
+                        contexts=[],
+                        model="out_of_domain_refuse",
+                    ),
+                    chunks_docs=[],
+                    chunks_industry=[],
+                    chunks_playbook=[],
+                    merged=None,
+                    debug=OrchestratorDebug(intent=decision),
+                    validation_ok=True,
+                )
+            )
 
         gen_kwargs = {
             "answer_lang": answer_lang,

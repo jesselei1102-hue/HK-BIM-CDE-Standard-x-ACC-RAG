@@ -5,19 +5,13 @@ from __future__ import annotations
 import re
 
 from rag.answer_language import resolve_answer_language
-
-_HELP_RE = re.compile(
-    r"("
-    r"你可以做什么|你能做什么|你能帮什么|你会什么|"
-    r"有什么功能|有哪些功能|能回答什么|可以问什么|"
-    r"怎么用|如何使用|使用说明|使用幫助|使用帮助|"
-    r"what\s+can\s+you\s+do|what\s+do\s+you\s+do|"
-    r"how\s+can\s+you\s+help|your\s+capabilities"
-    r")",
-    re.I,
+from rag.orchestrator.classify import (
+    has_industry_signal,
+    has_playbook_signal,
+    has_product_signal,
 )
 
-# 过短或过泛的 help，避免误伤「help with folder permissions」等业务问
+# 整句才算 help；禁止把业务问里的「怎么用」当成能力页
 _HELP_ONLY_RE = re.compile(
     r"^\s*("
     r"帮助|幫助|help|hello|hi|"
@@ -32,25 +26,46 @@ _HELP_ONLY_RE = re.compile(
     re.I,
 )
 
+_HELP_PHRASE_RE = re.compile(
+    r"("
+    r"你可以做什么|你能做什么|你能帮什么|你会什么|"
+    r"有什么功能|有哪些功能|能回答什么|可以问什么|"
+    r"使用說明|使用说明|使用幫助|使用帮助|"
+    r"what\s+can\s+you\s+do|what\s+do\s+you\s+do|"
+    r"how\s+can\s+you\s+help|your\s+capabilities"
+    r")",
+    re.I,
+)
+
+# 结构排除：业务码 / 产品名夹带「怎么用」时绝不是 meta
+_HELP_EXCLUDE_RE = re.compile(
+    r"文件夹|文件夾|审批|審批|命名|权限|權限|WIP|CDE|ADM|ADV|BIM|ACC|Docs|"
+    r"EMSD|Tandem|移交|WF-[ABCD]|_Code|"
+    r"ISO\s*19650|LOIN|EIR|Container\s*ID",
+    re.I,
+)
+
 
 def is_capabilities_help_question(question: str) -> bool:
     text = (question or "").strip()
     if not text:
+        return False
+    # Wide-in：任一轨业务信号 → 不是能力说明页
+    if (
+        has_product_signal(text)
+        or has_industry_signal(text)
+        or has_playbook_signal(text)
+    ):
+        return False
+    if _HELP_EXCLUDE_RE.search(text):
         return False
     if _HELP_ONLY_RE.match(text):
         return True
     # 「你是谁 / 介绍一下你自己」等
     if re.search(r"你是谁|你是誰|介绍一下(你|系统)|介紹一下(你|系統)", text):
         return True
-    # 带「你可以做什么」短语，且问题不太长（避免夹在复杂业务问里）
-    if len(text) <= 40 and _HELP_RE.search(text):
-        # 排除明显业务词主导
-        if re.search(
-            r"文件夹|文件夾|审批|審批|命名|权限|權限|WIP|CDE|ADM|ADV|BIM|ACC|Docs",
-            text,
-            re.I,
-        ):
-            return False
+    # 短句带能力说明短语（不含裸「怎么用」，避免 EMSD 误伤）
+    if len(text) <= 40 and _HELP_PHRASE_RE.search(text):
         return True
     return False
 
@@ -92,7 +107,7 @@ _HELP_ZH_HANT = """我是本地 **ACC × 港標 RAG 助手**：只根據已入�
 ## 我能做什麼
 
 1. **Forma Data Management / ACC 產品操作**（原 Autodesk Docs）  
-   建資料夾、權限、命名標準、審批流、項目模板、Design Collaboration 等介面操作。
+   建資料夾、權限、命名標準、審批流、項目樣板、Design Collaboration 等介面操作。
 
 2. **香港 BIM / CDE 標準**  
    CIC、DEVB Harmonisation、ISO 19650、WIP/Shared/Published，以及 BD ADM-19 / ADV-34、LandsD BIM-GIS 等要求。

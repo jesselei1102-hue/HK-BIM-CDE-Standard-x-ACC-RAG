@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# 启动 HK CDE Assistant Web UI（python -m web_hybrid.app）
+# 有别于 ./start（CLI）与 Streamlit（streamlit_demo.py）
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+pick_python() {
+  if [[ -x "$ROOT/.venv/bin/python" ]]; then
+    echo "$ROOT/.venv/bin/python"
+  elif command -v python3 >/dev/null 2>&1; then
+    command -v python3
+  else
+    command -v python
+  fi
+}
+
+PY="$(pick_python)"
+
+if ! "$PY" -c "import fastapi, uvicorn" >/dev/null 2>&1; then
+  echo "缺少 fastapi / uvicorn。请先：" >&2
+  echo "  $PY -m pip install -r requirements.txt" >&2
+  exit 1
+fi
+
+HOST="${HYBRID_UI_HOST:-127.0.0.1}"
+PORT="${HYBRID_UI_PORT:-8787}"
+echo "HK CDE Assistant Web UI → http://${HOST}:${PORT}"
+echo "（换端口：HYBRID_UI_PORT=8790 ./start-ui）"
+
+exec "$PY" -m web_hybrid.app "$@"

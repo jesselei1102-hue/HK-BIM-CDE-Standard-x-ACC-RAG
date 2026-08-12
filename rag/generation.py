@@ -238,6 +238,7 @@ def build_hybrid_user_prompt(
     answer_lang: str = "auto",
     rewritten_query: str | None = None,
     conversation_context: str | None = None,
+    weak_tracks: set[str] | None = None,
 ) -> str:
     lang = resolve_answer_language(question, answer_lang)
     h = hybrid_section_headers(lang)
@@ -270,15 +271,45 @@ def build_hybrid_user_prompt(
         "Write all four sections. Expand enough for the user to take the next action; "
         "include paths/folder names/conditions when present. "
         "Do not open a section with 'cannot confirm' and then analyse. "
-        "Facts only from this-turn numbered materials."
+        "Facts only from this-turn numbered materials. "
+        "Citation ownership is strict: Standards←hk_cde only; "
+        "Implementation←playbook only; Product←docs only."
         if lang == "en"
         else (
             "请按四段输出；每段展开到用户能采取下一步为止；"
             "资料中有路径/夹名/条件就必须写出；"
             "禁止段首「无法确认」后又长篇分析；"
-            "事实只能来自本轮编号资料。"
+            "事实只能来自本轮编号资料；"
+            "编号归属严格执行：标准要求←仅 hk_cde；实施建议←仅 playbook；产品操作←仅 docs。"
         )
     )
+    weak = weak_tracks or set()
+    hedge_lines: list[str] = []
+    cannot = (
+        "Cannot confirm from available materials."
+        if lang == "en"
+        else (
+            "根據現有資料無法確認。"
+            if lang == "zh-Hant"
+            else "根据现有资料无法确认。"
+        )
+    )
+    if "hk_cde" in weak:
+        hedge_lines.append(
+            f"- {h[0]}: evidence weak/missing → write only「{cannot}」"
+        )
+    if "playbook" in weak:
+        hedge_lines.append(
+            f"- {h[1]}: evidence weak/missing → write only「{cannot}」"
+        )
+    if "docs" in weak:
+        hedge_lines.append(
+            f"- {h[2]}: evidence weak/missing → write only「{cannot}」"
+        )
+    hedge_block = ""
+    if hedge_lines:
+        title = "Weak-track hedges (mandatory):" if lang == "en" else "弱轨强制对冲："
+        hedge_block = title + "\n" + "\n".join(hedge_lines) + "\n\n"
     rewritten_line = ""
     if rewritten_query and rewritten_query.strip() != question.strip():
         rewritten_line = f"独立检索问题：{rewritten_query.strip()}\n"
@@ -291,11 +322,56 @@ def build_hybrid_user_prompt(
         f"{language_instruction(lang)}\n"
         f"{header_rule}\n\n"
         f"{history_block}"
+        f"{hedge_block}"
         f"{hk_note}；{playbook_note}；{docs_note}\n\n"
         f"{format_partitioned_context(merged)}\n\n"
         f"{_hybrid_few_shot(lang)}\n"
         f"{closing}"
     )
+
+
+def _apply_weak_track_hedges(
+    answer: str,
+    weak_tracks: set[str],
+    lang: str,
+) -> str:
+    """Force weak sections to a single refuse line (strict-out hedge)."""
+    if not weak_tracks or not (answer or "").strip():
+        return answer
+    from rag.orchestrator.validate import _split_sections
+
+    h = hybrid_section_headers(lang)  # type: ignore[arg-type]
+    if lang == "en":
+        cannot = "Cannot confirm from available materials."
+    elif lang == "zh-Hant":
+        cannot = "根據現有資料無法確認。"
+    else:
+        cannot = "根据现有资料无法确认。"
+    section_to_track = {
+        "standards": "hk_cde",
+        "playbook": "playbook",
+        "product": "docs",
+    }
+    sections = _split_sections(answer)
+    if not any(sections.values()):
+        return answer
+    parts: list[str] = []
+    header_map = {
+        "standards": h[0],
+        "playbook": h[1],
+        "product": h[2],
+        "alignment": h[3],
+    }
+    for key in ("standards", "playbook", "product", "alignment"):
+        header = header_map[key]
+        body = sections.get(key, "")
+        track = section_to_track.get(key)
+        if track and track in weak_tracks:
+            body = cannot
+        if not body and key == "alignment":
+            continue
+        parts.append(f"## {header}\n{body}".strip())
+    return "\n\n".join(parts) if parts else answer
 
 
 def _should_refuse(chunks: list[RetrievedChunk], minimum_similarity: float) -> bool:
@@ -434,6 +510,13 @@ def generate_hybrid_answer(
         if merged.playbook_chunks
         else False
     )
+    weak_tracks: set[str] = set()
+    if not industry_ok:
+        weak_tracks.add("hk_cde")
+    if not playbook_ok:
+        weak_tracks.add("playbook")
+    if not docs_ok:
+        weak_tracks.add("docs")
     if not docs_ok and not industry_ok and not playbook_ok:
         h = hybrid_section_headers(lang)
         if lang == "en":
@@ -480,6 +563,7 @@ def generate_hybrid_answer(
                     answer_lang=answer_lang,
                     rewritten_query=rewritten_query,
                     conversation_context=conversation_context,
+                    weak_tracks=weak_tracks,
                 ),
             },
         ],
@@ -492,6 +576,7 @@ def generate_hybrid_answer(
     prompt_tokens, completion_tokens = _ollama_token_counts(response)
     contexts = [item.chunk for item in merged.tracked]
     raw = _extract_content(response)
+    raw = _apply_weak_track_hedges(raw, weak_tracks, lang)
     return Answer(
         question=question,
         answer=polish_hybrid_answer(raw, lang=lang),

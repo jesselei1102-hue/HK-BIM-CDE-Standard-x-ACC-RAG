@@ -70,9 +70,12 @@ _INDUSTRY_PATTERNS = (
 )
 
 _OUT_OF_DOMAIN_PATTERNS = (
-    re.compile(r"\bweather\b|天气|天氣|tomorrow\s+for\s+BIM", re.I),
+    re.compile(r"\bweather\b|天气|天氣|明天.{0,6}天气|明天.{0,6}天氣", re.I),
     re.compile(r"\bpoem\b|写一首|寫一首|作诗|作詩", re.I),
-    re.compile(r"tax\s+rate\s+for\s+2099|quantum\s+twin|ZZ-99", re.I),
+    re.compile(
+        r"tax\s+rate\s+for\s+2099|税率|稅率|quantum\s+twin|ZZ-99",
+        re.I,
+    ),
 )
 
 _PRODUCT_PATTERNS = (
@@ -704,11 +707,23 @@ def _build_intent_decision(
         if track == "hk_cde" and not capability:
             industry_rewrite = rewrite_industry_overview_query(text)
         if use_templates and capability:
+            # Wide-in：仅在「真·产品+标准/手册」复合 hybrid 时用模板；
+            # uncertain / capability-only hybrid 必须用原问句，避免 Docs 话术独占检索。
             if track == "hybrid":
-                return (
-                    capability.product_query,
-                    capability.industry_query,
-                    capability.playbook_query,
+                if product and (industry or playbook):
+                    return (
+                        capability.product_query,
+                        capability.industry_query,
+                        capability.playbook_query,
+                    )
+                return _retrieval_queries_from_question(
+                    text,
+                    capability=capability,
+                    semantic_hint=semantic_hint,
+                    industry_rewrite=industry_rewrite or rewrite_industry_overview_query(
+                        text
+                    ),
+                    track="hybrid",
                 )
             if track == "playbook":
                 return None, None, capability.playbook_query
@@ -777,6 +792,22 @@ def _build_intent_decision(
         )
 
     if playbook and product and not industry:
+        # 产品 UI 能力（建项目/权限/浏览器）被弱 playbook 分带偏时，仍走 docs
+        if cap_key in {"project_create", "permissions", "model_viewer"}:
+            pq, _, _ = _queries_for("docs")
+            return IntentDecision(
+                track="docs",
+                capability=cap_key,
+                product_query=pq or text,
+                industry_query=None,
+                playbook_query=None,
+                has_product_signal=True,
+                has_industry_signal=False,
+                has_playbook_signal=True,
+                reason=f"{prefix}product_over_playbook_{cap_key}",
+                routing_source=routing_source,
+                semantic_hint=semantic_hint,
+            )
         pq, _, pbq = _queries_for("playbook")
         return IntentDecision(
             track="playbook",
@@ -813,17 +844,58 @@ def _build_intent_decision(
             semantic_hint=semantic_hint,
         )
 
-    pq, _, _ = _queries_for("docs")
+    # Strong product-UI only → docs. Uncertain / no signal → hybrid (never docs_default).
+    if product:
+        pq, _, _ = _queries_for("docs")
+        return IntentDecision(
+            track="docs",
+            capability=cap_key,
+            product_query=pq or text,
+            industry_query=None,
+            playbook_query=None,
+            has_product_signal=True,
+            has_industry_signal=False,
+            has_playbook_signal=False,
+            reason=f"{prefix}product_only",
+            routing_source=routing_source,
+            semantic_hint=semantic_hint,
+        )
+
+    # Product-UI capabilities without standards/playbook intent → docs
+    # (e.g. "Folder permission levels"); naming alone still falls to hybrid.
+    if cap_key in {"permissions", "model_viewer", "project_create"} and not industry and not playbook:
+        pq, _, _ = _queries_for("docs")
+        return IntentDecision(
+            track="docs",
+            capability=cap_key,
+            product_query=pq or text,
+            industry_query=None,
+            playbook_query=None,
+            has_product_signal=False,
+            has_industry_signal=False,
+            has_playbook_signal=False,
+            reason=f"{prefix}capability_product_ui_{cap_key}",
+            routing_source=routing_source,
+            semantic_hint=semantic_hint,
+        )
+
+    pq, iq, pbq = _queries_for("hybrid")
+    if not use_templates and not capability:
+        pq, iq, pbq = _fallback_queries(text)
     return IntentDecision(
-        track="docs",
+        track="hybrid",
         capability=cap_key,
         product_query=pq or text,
-        industry_query=None,
-        playbook_query=None,
-        has_product_signal=product,
+        industry_query=iq or text,
+        playbook_query=pbq or text,
+        has_product_signal=False,
         has_industry_signal=False,
         has_playbook_signal=False,
-        reason=f"{prefix}docs_default" if not product else f"{prefix}product_only",
+        reason=(
+            f"{prefix}hybrid_uncertain_capability_{cap_key}"
+            if cap_key
+            else f"{prefix}hybrid_uncertain"
+        ),
         routing_source=routing_source,
         semantic_hint=semantic_hint,
     )
@@ -879,7 +951,89 @@ def _merge_semantic_decision(
     product = legacy.has_product_signal or semantic.product_score >= cfg.min_track_signal_sim
     industry = legacy.has_industry_signal or semantic.industry_score >= cfg.min_track_signal_sim
     playbook = legacy.has_playbook_signal or semantic.playbook_score >= cfg.min_track_signal_sim
-    _ = (product, industry, playbook)  # track stays on legacy signals; reserved for future track semantic
+
+    # Dampen weak semantic cross-talk against strong legacy single-track signals.
+    if (
+        legacy.has_industry_signal
+        and not legacy.has_product_signal
+        and not legacy.has_playbook_signal
+        and playbook
+        and not product
+    ):
+        # 标准问无 playbook 结构信号时，禁止语义 playbook 分抢轨（LandsD/BD/WIP 等）
+        playbook = False
+    if (
+        legacy.has_industry_signal
+        and not legacy.has_product_signal
+        and product
+        and industry
+    ):
+        # 行业术语问（Gateway 等）无明确产品 UI 标记时，不因弱 product 分变 hybrid
+        if not re.search(
+            r"(?<![A-Za-z])ACC(?![A-Za-z])|(?<![A-Za-z])Docs(?![A-Za-z])|"
+            r"Autodesk|怎么做|如何做|怎样做|how\s+to|configure|set\s+up",
+            text,
+            re.I,
+        ):
+            product = False
+    if (
+        legacy.has_product_signal
+        and not legacy.has_industry_signal
+        and industry
+        and product
+    ):
+        # 纯产品 UI：无港标/CIC 字样时取消弱 industry，保持 docs
+        if not re.search(
+            r"(?<![A-Za-z])CIC(?![A-Za-z])|DEVB|港标|港標|ISO\s*19650|"
+            r"HK\s*CDE|HK\s*BIM|harmonisation|LandsD|(?<![A-Za-z])BD(?![A-Za-z])",
+            text,
+            re.I,
+        ):
+            industry = False
+        elif semantic.industry_score < cfg.min_track_signal_sim + 0.04:
+            industry = False
+    if (
+        legacy.has_product_signal
+        and not legacy.has_playbook_signal
+        and not legacy.has_industry_signal
+        and playbook
+        and product
+        and not industry
+    ):
+        # 纯产品问被弱 playbook 分带偏时，取消 playbook 旗标（后续仍可走 docs）
+        if semantic.playbook_score < cfg.min_track_signal_sim + 0.04:
+            playbook = False
+
+    # Final pass: legacy industry-only glossary must not become playbook via
+    # semantic playbook/product cross-talk (LandsD / BD / WIP).
+    if (
+        legacy.has_industry_signal
+        and not legacy.has_product_signal
+        and not legacy.has_playbook_signal
+    ):
+        playbook = False
+
+    # Legacy playbook-only (EMSD_Code / WF-C Spec 操作)：勿被弱 product/industry
+    # 语义分拉成 hybrid，否则 Docs 噪声冲进上下文（v2 Q05）。
+    if (
+        legacy.has_playbook_signal
+        and not legacy.has_product_signal
+        and not legacy.has_industry_signal
+    ):
+        if product and not re.search(
+            r"(?<![A-Za-z])ACC(?![A-Za-z])|(?<![A-Za-z])Docs(?![A-Za-z])|"
+            r"Autodesk|怎么做|如何做|怎样做|how\s+to|configure|set\s+up",
+            text,
+            re.I,
+        ):
+            product = False
+        if industry and not re.search(
+            r"(?<![A-Za-z])CIC(?![A-Za-z])|DEVB|港标|港標|ISO\s*19650|"
+            r"HK\s*CDE|HK\s*BIM|harmonisation",
+            text,
+            re.I,
+        ):
+            industry = False
 
     cap_template = detect_capability(text)
     if cap_template is None and legacy.capability is None:
@@ -915,13 +1069,27 @@ def _merge_semantic_decision(
         cap_template = None
 
     hint = semantic.hint_query if semantic.capability_confident else None
+    # Structural legacy OOD (ZZ-99 / weather / tax) wins over incidental
+    # semantic product/industry co-occurrence.
+    if legacy.track == "out_of_domain":
+        out_of_domain = True
+        product = False
+    else:
+        out_of_domain = (
+            semantic.track == "out_of_domain"
+            and bool(semantic.track_confident)
+            and not product
+            and not industry
+            and not playbook
+        )
+    # Semantic track scores are authoritative when mode=on (via merged signals).
     return _build_intent_decision(
         text,
-        product=legacy.has_product_signal,
-        industry=legacy.has_industry_signal,
-        playbook=legacy.has_playbook_signal,
+        product=product,
+        industry=industry,
+        playbook=playbook,
         capability=cap_template,
-        out_of_domain=legacy.track == "out_of_domain",
+        out_of_domain=out_of_domain,
         routing_source="semantic",
         semantic_hint=hint,
         reason_prefix="semantic",

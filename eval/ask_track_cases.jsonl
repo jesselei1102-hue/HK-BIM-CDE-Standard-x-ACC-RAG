@@ -1,0 +1,10 @@
+{"id": "perm_docs_only", "query": "如何设置文件夹权限", "expect_track": "docs", "expect_track_in": ["docs"], "expect_not_track": ["meta", "out_of_domain"], "tags": ["phase1", "product"]}
+{"id": "perm_hk_hybrid", "query": "按港标配置权限", "expect_track": "hybrid", "expect_track_in": ["hybrid"], "expect_not_track": ["docs", "meta"], "tags": ["phase1", "hybrid"]}
+{"id": "container_id", "query": "Information Container ID", "expect_track_in": ["hk_cde", "hybrid"], "expect_not_track": ["docs", "meta"], "tags": ["phase1", "industry"]}
+{"id": "eir_full", "query": "Exchange Information Requirements", "expect_track_in": ["hk_cde", "hybrid"], "expect_not_track": ["docs", "meta"], "tags": ["phase2", "industry"]}
+{"id": "loin_full", "query": "Level of Information Need", "expect_track_in": ["hk_cde", "hybrid"], "expect_not_track": ["docs", "meta"], "tags": ["phase2", "industry"]}
+{"id": "emsd_not_meta", "query": "EMSD_Code 怎么用", "expect_track_in": ["playbook", "hybrid"], "expect_not_track": ["meta", "docs"], "tags": ["phase1", "playbook"]}
+{"id": "ood_zz99", "query": "ZZ-99 quantum twin", "expect_track": "out_of_domain", "expect_track_in": ["out_of_domain"], "expect_not_track": ["docs", "hybrid"], "tags": ["phase1", "ood"]}
+{"id": "ood_weather", "query": "明天香港天气", "expect_track": "out_of_domain", "expect_track_in": ["out_of_domain"], "expect_not_track": ["docs"], "tags": ["phase1", "ood"]}
+{"id": "meta_help_only", "query": "你能做什么", "expect_track": "meta", "expect_track_in": ["meta"], "tags": ["phase1", "meta"]}
+{"id": "naming_docs_ui", "query": "How do I set up naming standard in Autodesk Docs", "expect_track_in": ["docs", "hybrid"], "expect_not_track": ["meta", "out_of_domain"], "tags": ["phase2", "product"]}

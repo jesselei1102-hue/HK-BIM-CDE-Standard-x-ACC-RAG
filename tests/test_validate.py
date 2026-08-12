@@ -99,7 +99,7 @@ def test_validate_hybrid_soft_authority_guard() -> None:
         "## Alignment and Gaps\nCase study is reference only [1][2]."
     )
     result = validate_hybrid_answer(answer, merged)
-    assert any(i.code == "authority_overclaim" for i in result.issues) or any(
-        "mandatory" in (i.message or "").lower() or i.code.startswith("authority")
-        for i in result.issues
-    )
+    overclaim = [i for i in result.issues if i.code == "authority_overclaim"]
+    assert overclaim, "expected authority_overclaim"
+    assert overclaim[0].severity == "hard"
+    assert not result.ok

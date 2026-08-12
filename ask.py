@@ -117,7 +117,7 @@ def ask_once(
     if result.track == "hybrid" and result.merged is not None:
         source_lines = format_hybrid_sources(result.merged)
         contexts = [item.chunk for item in result.merged.tracked]
-    elif result.track == "meta":
+    elif result.track in {"meta", "out_of_domain"}:
         source_lines = []
         contexts = []
     elif result.track == "hk_cde":
