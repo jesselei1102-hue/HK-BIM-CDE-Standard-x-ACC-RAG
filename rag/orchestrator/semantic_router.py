@@ -143,7 +143,11 @@ def _derive_track(
     has_playbook = playbook_score >= signal_min_sim
 
     if out_of_domain_score >= signal_min_sim and not has_product:
-        return "out_of_domain", True, "semantic_out_of_domain"
+        # 领域轨信号在场时，不以弱 OOD 分吞掉（避免「WIP 是什么」误拒）
+        if not has_industry and not has_playbook:
+            return "out_of_domain", True, "semantic_out_of_domain"
+        if out_of_domain_score >= max(industry_score, playbook_score) + 0.06:
+            return "out_of_domain", True, "semantic_out_of_domain"
 
     if has_product and has_industry:
         return "hybrid", True, None
@@ -180,7 +184,8 @@ def _derive_track(
                 return "hk_cde", False, "capability_industry_hint"
             return "docs", False, "capability_docs_hint"
 
-    return "docs", False, "track_low_confidence"
+    # Wide-in：低置信默认 hybrid，禁止 docs fallback
+    return "hybrid", False, "track_low_confidence"
 
 
 class SemanticRouter:

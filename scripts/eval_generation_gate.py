@@ -97,11 +97,8 @@ def _run_fixtures() -> list[dict]:
         merged = _merged(item.get("hk_text", "WIP Shared Published"))
         result = validate_hybrid_answer(item["answer"], merged, capability="folder")
         hard_fail = any(i.severity == "hard" for i in result.issues)
-        soft_fail = any(i.severity == "soft" for i in result.issues)
-        # Authority overclaim is soft but should still fail this gate fixture.
-        ok = result.ok and not soft_fail if item["id"] == "authority_overclaim" else (
-            result.ok and not hard_fail
-        )
+        # authority_overclaim is hard (strict-out).
+        ok = result.ok and not hard_fail
         passed = ok == item["expect_ok"]
         rows.append(
             {

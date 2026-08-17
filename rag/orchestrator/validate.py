@@ -384,7 +384,7 @@ def validate_hybrid_answer(
             ValidationIssue(
                 code="authority_overclaim",
                 message="标准要求段把案例/术语/软件指南写成了强制要求",
-                severity="soft",
+                severity="hard",
             )
         )
 

@@ -64,6 +64,10 @@ hybrid 答案按四段卡片展示；每轮展示独立检索问题与本轮来�
 浅色三轨 routing 界面：
 
 ```bash
+# 推荐：一键启动（有别于 ./start 的 CLI）
+./start-ui
+
+# 或手动：
 source .venv/bin/activate
 pip install -r requirements.txt   # 需含 fastapi / uvicorn
 python -m web_hybrid.app
@@ -73,7 +77,7 @@ python -m web_hybrid.app
 左侧展示三轨 chunk 规模；「试试这些问题」每次显示 3 条，可点「换一批」从问题库抽样。  
 问题库：`knowledge/demo_question_bank.json`（中英双语）。  
 与 Streamlit 共用同一套 `HybridOrchestrator`，互不影响。  
-端口占用时可设：`HYBRID_UI_PORT=8790 python -m web_hybrid.app`
+端口占用时可设：`HYBRID_UI_PORT=8790 ./start-ui`
 
 评测多轮改写与重检索：
 
@@ -99,7 +103,7 @@ python scripts/eval_generation_gate.py
 | ---------- | -------------------------------------------------- |
 | `auto`     | **默认**。意图分流：产品→docs / 港标→hk_cde / 实施→playbook / 复合→hybrid |
 | `hybrid`   | 强制三轨并行检索并作四段答                               |
-| `docs`     | 仅 Autodesk Docs 帮助                                 |
+| `docs`     | 仅 Forma Data Management 帮助（原 Autodesk Docs）      |
 | `hk_cde`   | 仅香港 CDE / CIC / DEVB / BD / LandsD                 |
 | `playbook` | 仅 ACC×港标实施手册                                       |
 

@@ -694,7 +694,9 @@ _F_CAPABILITIES = CannedAnswer(
     ),
     exclude=(
         _re(
-            r"文件夹|文件夾|审批|審批|命名|权限|權限|WIP|ADM|ADV|"
+            r"文件夹|文件夾|审批|審批|命名|权限|權限|WIP|CDE|ADM|ADV|BIM|ACC|Docs|"
+            r"EMSD|Tandem|移交|WF-[ABCD]|_Code|"
+            r"ISO\s*19650|LOIN|EIR|Container\s*ID|"
             r"文件夹权限|folder\s+permissions"
         ),
     ),
@@ -1134,11 +1136,24 @@ def match_canned_answer(
     if not text:
         return None
 
+    from rag.orchestrator.classify import (
+        has_industry_signal,
+        has_playbook_signal,
+        has_product_signal,
+    )
+
     for entry in CANNED_ANSWERS:
         if entry.max_chars and len(text) > entry.max_chars:
             # Keep long how-tos out of short meta intents (esp. capabilities).
             if entry.id == "f_capabilities":
                 continue
+
+        if entry.id == "f_capabilities" and (
+            has_product_signal(text)
+            or has_industry_signal(text)
+            or has_playbook_signal(text)
+        ):
+            continue
 
         if any(ex.search(text) for ex in entry.exclude):
             continue

@@ -32,7 +32,7 @@ _MULTI_TURN_RULES = """多轮证据边界（必须遵守）：
 4. 本轮资料不足以支撑时，只回复无法确认；禁止复用历史答案凑答。"""
 
 
-SYSTEM_PROMPT = f"""你是 Autodesk Docs 帮助文档助手。
+SYSTEM_PROMPT = f"""你是 Forma Data Management（原 Autodesk Docs）帮助文档助手。
 规则：
 1. 只根据编号资料回答；资料写了什么就答什么，禁止用自己的先验知识覆盖资料。
 2. 资料里有明确数字、限制、菜单路径或步骤时，必须完整写出，不要只给一句概述。
@@ -71,7 +71,7 @@ PLAYBOOK_SYSTEM_PROMPT = f"""你是 ACC × 港标实施手册助手。
 def _hybrid_system_prompt(lang: str) -> str:
     h = hybrid_section_headers(lang)  # type: ignore[arg-type]
     if lang == "en":
-        return f"""You are a three-source assistant: Hong Kong BIM/CDE standards, ACC×HK playbook, and Autodesk Docs help.
+        return f"""You are a three-source assistant: Hong Kong BIM/CDE standards, ACC×HK playbook, and Forma Data Management help (formerly Autodesk Docs).
 Rules:
 1. Answer only from numbered materials; do not invent menus, buttons, or mappings.
 2. You MUST use exactly these four section headings:
@@ -82,14 +82,14 @@ Rules:
 3. Style — solve the user's problem; length follows complexity:
    - Expand each section with as many actionable bullets/numbered steps as the materials support.
    - Include folder names, menu paths, roles, limits, and verification checks when present.
-   - In {h[3]}, map Standards → Playbook practice → Docs UI steps when materials allow; state Gaps explicitly when they do not.
+   - In {h[3]}, map Standards → Playbook practice → Forma Data Management UI steps when materials allow; state Gaps explicitly when they do not.
    - Never start a section with "cannot confirm" and then analyse with citations—if you cite, answer directly.
    - Only write one "Cannot confirm from available materials." line when that section has no usable sources.
    - Do not pad with generic BIM advice; stop once the next action is clear.
-4. Citation ownership: {h[0]}→HK; {h[1]}→Playbook; {h[2]}→Docs.
+4. Citation ownership: {h[0]}→HK; {h[1]}→Playbook; {h[2]}→Forma Data Management (Docs).
 5. Multi-turn evidence boundary: untrusted conversation context is for deixis only; facts come only from this-turn numbered materials. If current evidence conflicts with prior answers, correct explicitly. Never reuse prior answers when evidence is missing.
 6. Do not output thinking."""
-    return f"""你是三源助手：香港 BIM/CDE 标准、ACC×港标实施手册、Autodesk Docs 产品帮助。
+    return f"""你是三源助手：香港 BIM/CDE 标准、ACC×港标实施手册、Forma Data Management 产品帮助（原 Autodesk Docs）。
 规则：
 1. 只根据编号资料回答；禁止编造资料里没有的菜单、按钮或映射。
 2. 必须按以下四段标题作答（标题语言必须与回答语言一致）：
@@ -100,11 +100,11 @@ Rules:
 3. 写法——以解决用户问题为准，篇幅随复杂度变化：
    - 每段按资料能支持的程度展开可执行 bullet / 编号步骤，不要人为限制条数。
    - 资料里有目录树、夹名、菜单路径、角色、限制、验证方式就必须写出来。
-   - {h[3]} 尽量写清「标准要求 → 本组织做法 → Docs 操作」的对应；无法对应时明确写「缺口：…」，禁止硬编映射。
+   - {h[3]} 尽量写清「标准要求 → 本组织做法 → Forma Data Management 操作」的对应；无法对应时明确写「缺口：…」，禁止硬编映射。
    - 禁止在一段里先写「根据现有资料无法确认」再引用 [1][2] 展开分析——有引用就说明能答，直接答。
    - 只有该段完全没有可用编号资料时，才写一句「根据现有资料无法确认」。
    - 不要灌水；信息足够让用户采取下一步后即可结束。
-4. 编号归属：{h[0]}→HK；{h[1]}→Playbook；{h[2]}→Docs。
+4. 编号归属：{h[0]}→HK；{h[1]}→Playbook；{h[2]}→Forma Data Management（Docs）。
 5. 多轮证据边界：若有 <conversation_context_untrusted>，仅用于理解指代；事实只能来自本轮编号资料。与历史冲突时明确更正；本轮无证据时不得复用历史答案。
 6. 不要输出思考过程。"""
 
@@ -238,6 +238,7 @@ def build_hybrid_user_prompt(
     answer_lang: str = "auto",
     rewritten_query: str | None = None,
     conversation_context: str | None = None,
+    weak_tracks: set[str] | None = None,
 ) -> str:
     lang = resolve_answer_language(question, answer_lang)
     h = hybrid_section_headers(lang)
@@ -270,15 +271,45 @@ def build_hybrid_user_prompt(
         "Write all four sections. Expand enough for the user to take the next action; "
         "include paths/folder names/conditions when present. "
         "Do not open a section with 'cannot confirm' and then analyse. "
-        "Facts only from this-turn numbered materials."
+        "Facts only from this-turn numbered materials. "
+        "Citation ownership is strict: Standards←hk_cde only; "
+        "Implementation←playbook only; Product←docs only."
         if lang == "en"
         else (
             "请按四段输出；每段展开到用户能采取下一步为止；"
             "资料中有路径/夹名/条件就必须写出；"
             "禁止段首「无法确认」后又长篇分析；"
-            "事实只能来自本轮编号资料。"
+            "事实只能来自本轮编号资料；"
+            "编号归属严格执行：标准要求←仅 hk_cde；实施建议←仅 playbook；产品操作←仅 docs。"
         )
     )
+    weak = weak_tracks or set()
+    hedge_lines: list[str] = []
+    cannot = (
+        "Cannot confirm from available materials."
+        if lang == "en"
+        else (
+            "根據現有資料無法確認。"
+            if lang == "zh-Hant"
+            else "根据现有资料无法确认。"
+        )
+    )
+    if "hk_cde" in weak:
+        hedge_lines.append(
+            f"- {h[0]}: evidence weak/missing → write only「{cannot}」"
+        )
+    if "playbook" in weak:
+        hedge_lines.append(
+            f"- {h[1]}: evidence weak/missing → write only「{cannot}」"
+        )
+    if "docs" in weak:
+        hedge_lines.append(
+            f"- {h[2]}: evidence weak/missing → write only「{cannot}」"
+        )
+    hedge_block = ""
+    if hedge_lines:
+        title = "Weak-track hedges (mandatory):" if lang == "en" else "弱轨强制对冲："
+        hedge_block = title + "\n" + "\n".join(hedge_lines) + "\n\n"
     rewritten_line = ""
     if rewritten_query and rewritten_query.strip() != question.strip():
         rewritten_line = f"独立检索问题：{rewritten_query.strip()}\n"
@@ -291,11 +322,56 @@ def build_hybrid_user_prompt(
         f"{language_instruction(lang)}\n"
         f"{header_rule}\n\n"
         f"{history_block}"
+        f"{hedge_block}"
         f"{hk_note}；{playbook_note}；{docs_note}\n\n"
         f"{format_partitioned_context(merged)}\n\n"
         f"{_hybrid_few_shot(lang)}\n"
         f"{closing}"
     )
+
+
+def _apply_weak_track_hedges(
+    answer: str,
+    weak_tracks: set[str],
+    lang: str,
+) -> str:
+    """Force weak sections to a single refuse line (strict-out hedge)."""
+    if not weak_tracks or not (answer or "").strip():
+        return answer
+    from rag.orchestrator.validate import _split_sections
+
+    h = hybrid_section_headers(lang)  # type: ignore[arg-type]
+    if lang == "en":
+        cannot = "Cannot confirm from available materials."
+    elif lang == "zh-Hant":
+        cannot = "根據現有資料無法確認。"
+    else:
+        cannot = "根据现有资料无法确认。"
+    section_to_track = {
+        "standards": "hk_cde",
+        "playbook": "playbook",
+        "product": "docs",
+    }
+    sections = _split_sections(answer)
+    if not any(sections.values()):
+        return answer
+    parts: list[str] = []
+    header_map = {
+        "standards": h[0],
+        "playbook": h[1],
+        "product": h[2],
+        "alignment": h[3],
+    }
+    for key in ("standards", "playbook", "product", "alignment"):
+        header = header_map[key]
+        body = sections.get(key, "")
+        track = section_to_track.get(key)
+        if track and track in weak_tracks:
+            body = cannot
+        if not body and key == "alignment":
+            continue
+        parts.append(f"## {header}\n{body}".strip())
+    return "\n\n".join(parts) if parts else answer
 
 
 def _should_refuse(chunks: list[RetrievedChunk], minimum_similarity: float) -> bool:
@@ -434,6 +510,13 @@ def generate_hybrid_answer(
         if merged.playbook_chunks
         else False
     )
+    weak_tracks: set[str] = set()
+    if not industry_ok:
+        weak_tracks.add("hk_cde")
+    if not playbook_ok:
+        weak_tracks.add("playbook")
+    if not docs_ok:
+        weak_tracks.add("docs")
     if not docs_ok and not industry_ok and not playbook_ok:
         h = hybrid_section_headers(lang)
         if lang == "en":
@@ -480,6 +563,7 @@ def generate_hybrid_answer(
                     answer_lang=answer_lang,
                     rewritten_query=rewritten_query,
                     conversation_context=conversation_context,
+                    weak_tracks=weak_tracks,
                 ),
             },
         ],
@@ -492,6 +576,7 @@ def generate_hybrid_answer(
     prompt_tokens, completion_tokens = _ollama_token_counts(response)
     contexts = [item.chunk for item in merged.tracked]
     raw = _extract_content(response)
+    raw = _apply_weak_track_hedges(raw, weak_tracks, lang)
     return Answer(
         question=question,
         answer=polish_hybrid_answer(raw, lang=lang),

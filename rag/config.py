@@ -92,7 +92,7 @@ class RetrievalConfig:
 
 @dataclass(frozen=True)
 class SemanticRouterConfig:
-    mode: str = "shadow"  # shadow | on | off
+    mode: str = "on"  # on | shadow | off — Phase 2: semantic track authoritative
     routes_path: Path = PROJECT_ROOT / "knowledge" / "orchestrator_routes.jsonl"
     route_top_k: int = 12
     min_capability_sim: float = 0.52
@@ -236,7 +236,7 @@ def get_config() -> AppConfig:
             hybrid_prefetch=_env_int("RAG_HYBRID_PREFETCH", 12),
         ),
         semantic_router=SemanticRouterConfig(
-            mode=os.getenv("RAG_SEMANTIC_ROUTER", "shadow").lower(),
+            mode=os.getenv("RAG_SEMANTIC_ROUTER", "on").lower(),
             routes_path=_env_path(
                 "RAG_ORCHESTRATOR_ROUTES",
                 PROJECT_ROOT / "knowledge" / "orchestrator_routes.jsonl",
