@@ -1,0 +1,562 @@
+{
+  "intent": "create_hk_cde_folder_tree",
+  "project_type": "civil",
+  "requested_scope": "full_project",
+  "rag_query": "For a civil project, what complete folder hierarchy should be created in ACC to follow the local HK CDE playbook? Return the exact folder names and parent-child hierarchy, including WIP, Shared, Published and Archive. Scope: full_project. Additional constraints: none.",
+  "folders": [
+    {
+      "path": "01_Project Governance",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "04_Construction & Subcontractors",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "06_Tender & Change",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "07_Handover & Closeout",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "08_Reference & Standards",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "01_Project Governance/Contract & Commercial",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "01_Project Governance/Meetings & Instructions",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "01_Project Governance/Procedures",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/03_PUBLISHED",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/04_ARCHIVE",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/By Section",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/Geotechnical",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/M&E & Traffic",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/Roads & Drainage",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/Structures & Civil",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "04_Construction & Subcontractors/ITP & Records",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "04_Construction & Subcontractors/Method Statements",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "04_Construction & Subcontractors/Site Instructions",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "04_Construction & Subcontractors/Subcontractor Deliverables",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "04_Construction & Subcontractors/Temporary Works",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "04_Construction & Subcontractors/Traffic Management",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/Other Authorities",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/Works Submission Support",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "06_Tender & Change/Tender BIM",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "06_Tender & Change/Variations",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "07_Handover & Closeout/As-built",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "07_Handover & Closeout/Asset_Information",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "07_Handover & Closeout/Defect List",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "08_Reference & Standards/DEVB-LandsD References",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "08_Reference & Standards/EIR-BEP",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "08_Reference & Standards/EMSD_AIR",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "08_Reference & Standards/Project Codes",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_GC",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Geotech",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_ME_Traffic",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Roads_Drainage",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Structures_Civil",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/8_BIM",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/Client",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/GC",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/Lead_Consultant",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/Other_Consultant",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/03_PUBLISHED/Concept",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/03_PUBLISHED/Construction_Documents",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/03_PUBLISHED/Detail_Design",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/By Section/SEC-A",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/By Section/SEC-B",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "03_Civil Design Packages/By Section/SEC-C",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission/AS-BUILT",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission/DESIGN",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission/HARMONISED",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission/MODEL_FILE_LIST",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission/NON-HARMONISED",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission/PROJECT_BOUNDARY",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "05_Statutory Submission/LandsD Submission/PROJECT_SPECIFIC_CODE",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_GC/BIM",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_GC/CAD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_GC/COORD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_GC/EXPORT",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Geotech/BIM",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Geotech/CAD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Geotech/COORD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Geotech/EXPORT",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_ME_Traffic/BIM",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_ME_Traffic/CAD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_ME_Traffic/COORD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_ME_Traffic/EXPORT",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Roads_Drainage/BIM",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Roads_Drainage/CAD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Roads_Drainage/COORD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Roads_Drainage/EXPORT",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Structures_Civil/BIM",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Structures_Civil/CAD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Structures_Civil/COORD",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/01_WIP/Team_Structures_Civil/EXPORT",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/8_BIM/1_BIM_DOCUMENTS",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/8_BIM/2_Authoring_Models",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/8_BIM/3_Federated_Model",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/8_BIM/4_Issues_Management",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/Lead_Consultant/1_Roads_Drainage",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/Lead_Consultant/2_Structures_Civil",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/Lead_Consultant/3_Geotechnical",
+      "source_refs": [
+        "S1"
+      ]
+    },
+    {
+      "path": "02_Design Coordination/02_SHARED/Lead_Consultant/4_ME_Traffic",
+      "source_refs": [
+        "S1"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "track": "playbook",
+      "title": "Civil 文件夹与权限 — 5.1 Folder 结构（完整）",
+      "url_or_path": "knowledge/playbook/acc_hk_bim/corpus/21_civil_folders_permissions.md",
+      "authority": "ACC HK GC Civil Project Specification (domain=civil, capability=folder, precedence_rank=20)"
+    },
+    {
+      "id": "S0",
+      "track": "hk_cde",
+      "title": "HK CDE 4.5.5 Project Folder Structure",
+      "url_or_path": "hk_cde://cicbims_2024/cicbims_2024_4_5_5_project_folder_structure"
+    }
+  ],
+  "gaps": [
+    "WIP team subfolders expanded from source shorthand 'CAD/ BIM/ COORD/ EXPORT/' into 4 explicit sibling subfolders per Team_* (CAD, BIM, COORD, EXPORT).",
+    "Source is an implementation recommendation (actual_project_spec), not the CIC/DEVB official ACC template; statutory & contracted BEP still take precedence.",
+    "08_Reference & Standards/EMSD_AIR expects EMSD_AIR_v2_Tandem_Classification.xlsx import (Civil subset: EL/LTG/LVS/GEN/UPS-UPS/FS-AFA/FS-WTS/HVAC-AS/HVAC-WS/ACS-ACS/CCTV-CCTV); not created as folders."
+  ]
+}
