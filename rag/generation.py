@@ -155,6 +155,7 @@ class Answer:
     context_tokens: int = 0
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    finish_reason: str | None = None  # "stop" | "length" when LLM-generated
 
     @property
     def total_tokens(self) -> int | None:
@@ -181,6 +182,22 @@ def _ollama_token_counts(response: Any) -> tuple[int | None, int | None]:
             return None
 
     return _get("prompt_eval_count"), _get("eval_count")
+
+
+def _map_finish_reason(response: Any) -> str | None:
+    """Ollama done_reason → eval labels stop | length."""
+    if isinstance(response, dict):
+        raw = response.get("done_reason")
+    else:
+        raw = getattr(response, "done_reason", None)
+    if not raw:
+        return None
+    reason = str(raw).strip().lower()
+    if reason == "stop":
+        return "stop"
+    if reason == "length":
+        return "length"
+    return None
 
 
 def format_token_usage(answer: Answer) -> str:
@@ -474,6 +491,7 @@ def generate_answer(
         context_tokens=_context_token_total(chunks),
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
+        finish_reason=_map_finish_reason(response),
     )
 
 
@@ -585,6 +603,7 @@ def generate_hybrid_answer(
         context_tokens=_context_token_total(contexts),
         prompt_tokens=prompt_tokens,
         completion_tokens=completion_tokens,
+        finish_reason=_map_finish_reason(response),
     )
 
 

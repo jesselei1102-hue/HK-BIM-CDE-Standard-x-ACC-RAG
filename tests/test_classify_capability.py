@@ -66,6 +66,104 @@ def test_industry_overview_skips_specific_devb_section() -> None:
     assert rewrite_industry_overview_query(q) is None
 
 
+def test_industry_overview_skips_capability_howtos() -> None:
+    from rag.orchestrator.classify import rewrite_industry_overview_query
+
+    assert rewrite_industry_overview_query("怎么按港标在 ACC 配置文件夹结构") is None
+    assert rewrite_industry_overview_query("按港标要求在ACC配置文件夹权限") is None
+
+
+def test_industry_overview_keeps_housing_devb_rewrite() -> None:
+    from rag.orchestrator.classify import (
+        is_industry_overview_query,
+        rewrite_industry_overview_query,
+    )
+
+    q = (
+        "我是房屋署的BIM经理，我负责审核BIM模型，"
+        "我需要满足BIM Harmonization Guideline的要求，我要如何开始审核这些模型。"
+    )
+    rewritten = rewrite_industry_overview_query(q)
+    assert rewritten is not None
+    assert "federation" in rewritten.lower()
+    assert not is_industry_overview_query(q)
+
+
+def test_devb_components_overview_does_not_rewrite_to_naming() -> None:
+    from rag.orchestrator.classify import (
+        is_devb_naming_section_intent,
+        is_industry_overview_query,
+        rewrite_industry_overview_query,
+    )
+
+    q21 = (
+        "协调组成部分：根据 DEVB Harmonisation Guidelines，"
+        "指引包含哪四个协调组成部分（Harmonisation Components）？"
+    )
+    rewritten = rewrite_industry_overview_query(q21)
+    assert rewritten is not None
+    assert "executive summary" in rewritten.lower()
+    assert "federation and bim model naming" not in rewritten.lower()
+    assert not is_devb_naming_section_intent(q21)
+    assert not is_devb_naming_section_intent(rewritten)
+    assert is_industry_overview_query(q21)
+
+    q23 = (
+        "编制目标：DEVB Harmonisation Guidelines 制定的主要目标是什么"
+        "（如支持哪些政府系统和数据共享平台）？"
+    )
+    rewritten23 = rewrite_industry_overview_query(q23)
+    assert rewritten23 is not None
+    assert "executive summary" in rewritten23.lower()
+    assert "federation and bim model naming" not in rewritten23.lower()
+    assert not is_devb_naming_section_intent(q23)
+
+
+def test_devb_naming_intent_still_pins_naming_chapter() -> None:
+    from rag.orchestrator.classify import (
+        is_devb_naming_section_intent,
+        rewrite_industry_overview_query,
+    )
+
+    q = "BIM model naming DEVB"
+    assert rewrite_industry_overview_query(q) is None
+    assert is_devb_naming_section_intent(q)
+    assert is_devb_naming_section_intent("Information Container ID")
+    assert is_devb_naming_section_intent(
+        "DEVB BIM Harmonisation Guidelines v3 federation and BIM model naming"
+    )
+
+
+def test_industry_rewrite_beats_semantic_hint_on_industry_track() -> None:
+    from rag.orchestrator.classify import IntentDecision, rewrite_industry_overview_query
+    from rag.orchestrator.pipeline import HybridOrchestrator
+
+    q = (
+        "我是房屋署的BIM经理，我负责审核BIM模型，"
+        "我需要满足BIM Harmonization Guideline的要求，我要如何开始审核这些模型。"
+    )
+    rewritten = rewrite_industry_overview_query(q)
+    assert rewritten is not None
+    decision = IntentDecision(
+        track="hybrid",
+        capability=None,
+        product_query=q,
+        industry_query=rewritten,
+        playbook_query=q,
+        has_product_signal=False,
+        has_industry_signal=True,
+        has_playbook_signal=False,
+        reason="semantic_hybrid_fallback",
+        routing_source="semantic",
+        semantic_hint="BIM Manager Information Manager assignment matrix",
+    )
+    orch = HybridOrchestrator.__new__(HybridOrchestrator)
+    assert orch._retrieval_query(q, decision, rewritten) == rewritten
+    product_q = orch._retrieval_query(q, decision, q)
+    assert "assignment matrix" in product_q
+    assert "federation" not in product_q.lower()
+
+
 def test_exact_title_bonus_prefers_full_section() -> None:
     from rag.industry_hk.source_family import exact_title_bonus
 

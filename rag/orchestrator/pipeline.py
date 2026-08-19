@@ -94,7 +94,12 @@ class HybridOrchestrator:
         return self._playbook_retriever
 
     def _retrieval_query(self, question: str, decision: IntentDecision, track_query: str | None) -> str:
-        """原问句主导；行业 overview 改写或语义 hint 例外。"""
+        """原问句主导；行业 overview/审模改写优先于 semantic hint。"""
+        from rag.orchestrator.classify import rewrite_industry_overview_query
+
+        rewritten = rewrite_industry_overview_query(question)
+        if track_query and rewritten and track_query.strip() == rewritten.strip():
+            return track_query
         if track_query and "overview_rewrite" in decision.reason:
             return track_query
         if decision.semantic_hint and decision.semantic_hint.casefold() not in question.casefold():

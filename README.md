@@ -75,7 +75,7 @@ flowchart LR
 
 ### Ask plane (online)
 
-Entry points: `./start` / `ask.py` (CLI), `./start-ui` → `python -m web_hybrid.app` (primary Web UI), optional `streamlit_demo.py` → `HybridOrchestrator` (`rag/orchestrator/pipeline.py`).
+Entry points: `./start` / `ask.py` (CLI), `./start-ui` → `python -m web_hybrid.app` (primary Web UI), `./start-api` → protocol API on 8788, optional `streamlit_demo.py` → `HybridOrchestrator` (`rag/orchestrator/pipeline.py`).
 
 Multi-turn (CLI / Web UI session memory only): recent turns rewrite the
 follow-up into a **standalone retrieval query**, then classify + retrieve again.
@@ -299,6 +299,9 @@ python -m rag.preflight --require-docs
 ```bash
 ./start                                          # interactive multi-turn CLI; corpus=auto
 ./start-ui                                       # HK CDE Assistant Web UI → http://127.0.0.1:8787
+./start-api                                      # retrieval protocol API → http://127.0.0.1:8788
+./start-api retrieve "WIP 是什么"                # protocol retrieve (logs to SQLite)
+./start-api gold                                 # labeled gold: track + recall@k
 python ask.py "How should Hong Kong CDE folders be set up?"
 python ask.py "file naming standard"
 python ask.py "what can you do"
@@ -353,8 +356,9 @@ PDF extraction and copyright notes: `knowledge/industry/hk_cde/README.md`. Offic
 ## Repository layout
 
 ```text
-ask.py / ingest.py / start / start-ui   CLI + Web UI entry points
+ask.py / ingest.py / start / start-ui / start-api   CLI + Web UI + protocol API
 web_hybrid/                  Primary Web UI (FastAPI + static) — ./start-ui
+api/                         Retrieval protocol (FastAPI 8788 + CLI) — ./start-api
 streamlit_demo.py            Optional Streamlit demo
 rag/                         Retrieval, generation, track configs, orchestrator
 knowledge/                   Versioned Markdown corpora + route KBs / exemplars

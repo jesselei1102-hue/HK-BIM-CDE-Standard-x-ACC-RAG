@@ -67,6 +67,12 @@ _INDUSTRY_PATTERNS = (
         r"BIM\s*standard|BIM\s*标准|BIM\s*標準",
         re.I,
     ),
+    re.compile(
+        r"(?<![A-Za-z])GBDR(?![A-Za-z])|"
+        r"Government\s+BIM\s+Data\s+Repository|"
+        r"政府\s*BIM\s*数据库|政府\s*BIM\s*資料庫",
+        re.I,
+    ),
 )
 
 _OUT_OF_DOMAIN_PATTERNS = (
@@ -74,6 +80,12 @@ _OUT_OF_DOMAIN_PATTERNS = (
     re.compile(r"\bpoem\b|写一首|寫一首|作诗|作詩", re.I),
     re.compile(
         r"tax\s+rate\s+for\s+2099|税率|稅率|quantum\s+twin|ZZ-99",
+        re.I,
+    ),
+    # Fantastical venue + in-domain verb (建项目) must still refuse.
+    re.compile(
+        r"火星|月球|月亮上|外太空|海底|"
+        r"\bon\s+mars\b|\bon\s+the\s+moon\b|moon\s+base",
         re.I,
     ),
 )
@@ -88,7 +100,7 @@ _PRODUCT_PATTERNS = (
     re.compile(r"权限|權限|成员|分享|共享"),
     re.compile(r"审批|工作流|审阅"),
     re.compile(r"Review|Approval\s*Workflow|workflow", re.I),
-    re.compile(r"怎么做|如何做|怎样做|如何创建|怎么创建|怎样创建"),
+    re.compile(r"如何创建|怎么创建|怎样创建|如何开始"),
     re.compile(r"命名标准"),  # 产品侧也可能问 Docs 命名标准
     re.compile(r"Model\s*Browser|模型浏览器|模型瀏覽器", re.I),
     re.compile(r"模型属性|模型屬性|属性过滤|屬性過濾"),
@@ -97,6 +109,19 @@ _PRODUCT_PATTERNS = (
         r"(filter|view).{0,24}(propert|model\s*browser|RVT|IFC)",
         re.I,
     ),
+    re.compile(r"transmittal|传送件|傳送件|附函", re.I),
+    re.compile(
+        r"文件最大|最大文件|单个文件|單個文件|"
+        r"file\s*size|maximum\s+file",
+        re.I,
+    ),
+    re.compile(
+        r"browsers?\s+are\s+supported|supported\s+browsers?|"
+        r"支持哪些浏览器|支援哪些瀏覽器|支持.*浏览器|支援.*瀏覽器",
+        re.I,
+    ),
+    re.compile(r"Action\s*Upon\s*Completion", re.I),
+    re.compile(r"上传链接|上傳鏈接|linked\s+files", re.I),
 )
 
 # 实施手册 / 推荐配置信号（单轨 playbook，或强化 hybrid 走手册）
@@ -120,6 +145,12 @@ _PLAYBOOK_PATTERNS = (
     re.compile(
         r"(?:Buildings|Civil|楼宇|樓宇|土木).{0,20}"
         r"(?:文件夹|文件夾|目录|目錄|命名|权限|權限|审批|審批|表单|表單|移交)",
+        re.I,
+    ),
+    re.compile(
+        r"02_Design\s*Coordination|02_SHARED|04_Construction|"
+        r"04_ARCHIVE|权限矩阵|權限矩陣|"
+        r"(?<![A-Za-z])Subcon(?![A-Za-z])",
         re.I,
     ),
 )
@@ -238,6 +269,7 @@ CAPABILITY_TEMPLATES: tuple[CapabilityTemplate, ...] = (
                 r"授权网关|授權網關|"
                 r"(?<![A-Za-z])workflow(?![A-Za-z])|"
                 r"(?<![A-Za-z])gateway(?![A-Za-z])|"
+                r"Action\s*Upon\s*Completion|"
                 r"WF-[ABCD]\b|强制检查表|強制檢查表|"
                 r"Submission\s*Checklist|Completeness\s*Check",
                 re.I,
@@ -396,6 +428,78 @@ def has_playbook_signal(query: str) -> bool:
     return any(pattern.search(text) for pattern in _PLAYBOOK_PATTERNS)
 
 
+_GBDR_LOCK_RE = re.compile(
+    r"(?<![A-Za-z])GBDR(?![A-Za-z])|"
+    r"PROJECT_SPECIFIC_CODE|"
+    r"Government\s+BIM\s+Data\s+Repository|"
+    r"政府\s*BIM\s*数据库|政府\s*BIM\s*資料庫",
+    re.I,
+)
+_PLAYBOOK_NUMBERED_TREE_RE = re.compile(
+    r"01\s*[–—\-至到]\s*08|"
+    r"02_Design\s*Coordination|"
+    r"04_ARCHIVE",
+    re.I,
+)
+_PLAYBOOK_ORG_ANCHOR_RE = re.compile(
+    r"02_Design\s*Coordination|02_SHARED|04_Construction|"
+    r"04_ARCHIVE|权限矩阵|權限矩陣|"
+    r"(?<![A-Za-z])Subcon(?![A-Za-z])",
+    re.I,
+)
+_DOCS_ISSUES_VIEWER_RE = re.compile(
+    r"(查看器|檢視器|(?<![A-Za-z])Viewer(?![A-Za-z])).{0,32}"
+    r"(问题|問題|(?<![A-Za-z])Issues?(?![A-Za-z]))|"
+    r"(问题|問題|(?<![A-Za-z])Issues?(?![A-Za-z])).{0,32}"
+    r"(查看器|檢視器|(?<![A-Za-z])Viewer(?![A-Za-z]))|"
+    r"(?:3D|2D|二维|二維).{0,20}(?:放置|定位).{0,16}(?:问题|問題|(?<![A-Za-z])Issues?(?![A-Za-z]))|"
+    r"(?:放置|定位).{0,12}(?:问题|問題|(?<![A-Za-z])Issues?(?![A-Za-z])).{0,20}"
+    r"(?:3D|查看器|檢視器|Viewer)|"
+    r"(?<![A-Za-z])Docs(?![A-Za-z]).{0,20}(?:审查|審閱|批注|批註)",
+    re.I,
+)
+_STANDARDS_CUES_RE = re.compile(
+    r"(?<![A-Za-z])CIC(?![A-Za-z])|CICBIMS|(?<![A-Za-z])DEVB(?![A-Za-z])|"
+    r"港标|港標|ISO\s*19650|(?<![A-Za-z])GBDR(?![A-Za-z])",
+    re.I,
+)
+def has_gbdr_lock(query: str) -> bool:
+    """Government BIM Data Repository questions belong on hk_cde, not folder/docs."""
+    return bool(_GBDR_LOCK_RE.search(query or ""))
+
+
+def is_docs_issues_viewer_howto(query: str) -> bool:
+    """Docs Viewer / Issues UI how-to, without a standards-landing intent."""
+    text = query or ""
+    if not _DOCS_ISSUES_VIEWER_RE.search(text):
+        return False
+    if _STANDARDS_CUES_RE.search(text):
+        return False
+    if _PLAYBOOK_ORG_ANCHOR_RE.search(text) or _PLAYBOOK_NUMBERED_TREE_RE.search(text):
+        return False
+    return True
+
+
+def _apply_routing_overrides(
+    text: str,
+    *,
+    product: bool,
+    industry: bool,
+    playbook: bool,
+    capability: CapabilityTemplate | None,
+) -> tuple[bool, bool, bool, CapabilityTemplate | None]:
+    """Lexical locks that beat capability / semantic cross-talk."""
+    if has_gbdr_lock(text):
+        return False, True, False, None
+    if is_docs_issues_viewer_howto(text):
+        return True, False, False, capability
+    if _PLAYBOOK_NUMBERED_TREE_RE.search(text):
+        return False, industry, True, capability
+    if _PLAYBOOK_ORG_ANCHOR_RE.search(text):
+        return product, industry, True, capability
+    return product, industry, playbook, capability
+
+
 def has_out_of_domain_signal(query: str) -> bool:
     text = query.strip()
     if not text:
@@ -453,6 +557,22 @@ _DEVB_HARMONISATION_OVERVIEW_RE = re.compile(
     r"BIM\s*协调|BIM\s*調和",
     re.I,
 )
+# 问的是 DEVB 摘要（四个组成部分 / 编制目标），不是 §4 命名章。
+_DEVB_OVERVIEW_TOPIC_RE = re.compile(
+    r"(?:协调组成部分|協調組成部分|组成部分|組成部分|"
+    r"Harmonisation\s+Components?|"
+    r"编制目标|編製目標|主要目标|主要目標|"
+    r"\bobjectives?\b|executive\s+summary)",
+    re.I,
+)
+# 真正要钉 FEDERATION AND BIM MODEL NAMING 时才算 naming 意图。
+_DEVB_NAMING_SECTION_RE = re.compile(
+    r"(?:BIM\s+model\s+naming|模型命名|命名标准|命名規範|命名规范|"
+    r"Information\s+Container|"
+    r"federation\s+(?:strateg|and\s+BIM)|"
+    r"联合策略|聯盟策略|联邦策略)",
+    re.I,
+)
 _SPECIFIC_SECTION_RE = re.compile(
     r"(?::\s*\S)|"  # "DOC: Section title"
     r"(?:\b\d+(?:\.\d+)+\b)|"  # numbered section 2.3.1
@@ -474,6 +594,33 @@ _SPECIFIC_SECTION_RE = re.compile(
 )
 
 
+def is_devb_overview_topic(query: str) -> bool:
+    """四个协调组成部分 / 编制目标等摘要题，不是 naming 章。"""
+    return bool(_DEVB_OVERVIEW_TOPIC_RE.search(query or ""))
+
+
+def is_devb_naming_section_intent(query: str) -> bool:
+    """只有问命名 / Information Container / federation 策略时才钉 naming 章。"""
+    text = query or ""
+    if is_devb_overview_topic(text) and not _DEVB_NAMING_SECTION_RE.search(text):
+        return False
+    if _DEVB_NAMING_SECTION_RE.search(text):
+        return True
+    return bool(re.search(r"(?:\bnaming\b|命名)", text, re.I))
+
+
+def is_industry_overview_query(query: str) -> bool:
+    """是否该钉 CIC/DEVB 总览章。房屋署审模改写会注入 naming，那不是总览。"""
+    rewritten = rewrite_industry_overview_query(query)
+    if not rewritten:
+        return False
+    if is_devb_overview_topic(query):
+        return True
+    if is_devb_naming_section_intent(rewritten):
+        return False
+    return True
+
+
 def rewrite_industry_overview_query(query: str) -> str | None:
     """把空泛的港标总览问句改成可命中 CICBIMS / DEVB 正文的检索句。
 
@@ -483,13 +630,34 @@ def rewrite_industry_overview_query(query: str) -> str | None:
     text = (query or "").strip()
     if not text:
         return None
-    if _SPECIFIC_SECTION_RE.search(text):
+    # "协调组成部分：根据 DEVB…" 带冒号，不要当成已点名章节而跳过改写。
+    if _SPECIFIC_SECTION_RE.search(text) and not is_devb_overview_topic(text):
+        return None
+    if _DEVB_HARMONISATION_OVERVIEW_RE.search(text) and re.search(
+        r"审核|審計|审模|審模|audit|"
+        r"review.{0,20}model|model.{0,20}review|"
+        r"如何开始|如何開始",
+        text,
+        re.I,
+    ):
+        return (
+            "DEVB BIM Harmonisation Guidelines v3 federation and BIM model naming "
+            "LOIN implementation information container ID"
+        )
+    # Folder / permissions / workflow how-tos that mention 港标/CIC are not
+    # overview questions. Rewriting them to "CICBIMS introduction" causes
+    # prefer_industry_chunks to hard-pin that chapter at score 1.0 and steal
+    # hybrid rank-1 from the actual folder/permissions evidence.
+    if detect_capability(text) is not None:
         return None
     if _DEVB_HARMONISATION_OVERVIEW_RE.search(text) and (
-        _CIC_OVERVIEW_ASK_RE.search(text)
+        is_devb_overview_topic(text)
+        or _CIC_OVERVIEW_ASK_RE.search(text)
         or len(text) < 60
         or re.search(r"headline|contents?|overview|comprehensive|guide\b", text, re.I)
     ):
+        # 摘要题改写到 Executive Summary，不要塞 federation/naming，
+        # 否则 keyword pin 会把 §4 钉到 rank-1。
         return (
             "DEVB BIM Harmonisation Guidelines v3 executive summary "
             "foreword table of contents overview Works Departments"
@@ -701,10 +869,17 @@ def _build_intent_decision(
 ) -> IntentDecision:
     """共享 track 决策；semantic 路径用原问句召回，legacy 保留模板 sub-query。"""
     prefix = f"{reason_prefix}_" if reason_prefix else ""
+    product, industry, playbook, capability = _apply_routing_overrides(
+        text,
+        product=product,
+        industry=industry,
+        playbook=playbook,
+        capability=capability,
+    )
 
     def _queries_for(track: str) -> tuple[str | None, str | None, str | None]:
         industry_rewrite = None
-        if track == "hk_cde" and not capability:
+        if track in {"hk_cde", "hybrid"}:
             industry_rewrite = rewrite_industry_overview_query(text)
         if use_templates and capability:
             # Wide-in：仅在「真·产品+标准/手册」复合 hybrid 时用模板；
@@ -741,7 +916,9 @@ def _build_intent_decision(
 
     cap_key = capability.key if capability else None
 
-    if out_of_domain and not product:
+    if out_of_domain:
+        # Lexical OOD wins even when a product verb is also present
+        # ("火星上怎么建项目" matches 建项目).
         return IntentDecision(
             track="out_of_domain",
             capability=None,
@@ -792,8 +969,16 @@ def _build_intent_decision(
         )
 
     if playbook and product and not industry:
-        # 产品 UI 能力（建项目/权限/浏览器）被弱 playbook 分带偏时，仍走 docs
-        if cap_key in {"project_create", "permissions", "model_viewer"}:
+        # 产品 UI 能力（建项目/权限/浏览器）被弱 playbook 分带偏时，仍走 docs。
+        # 组织锚点（02_SHARED / Subcon / 权限矩阵）是手册题，不要压成 Docs。
+        org_playbook = bool(
+            _PLAYBOOK_ORG_ANCHOR_RE.search(text)
+            or _PLAYBOOK_NUMBERED_TREE_RE.search(text)
+        )
+        if (
+            cap_key in {"project_create", "permissions", "model_viewer", "workflow"}
+            and not org_playbook
+        ):
             pq, _, _ = _queries_for("docs")
             return IntentDecision(
                 track="docs",
@@ -863,7 +1048,7 @@ def _build_intent_decision(
 
     # Product-UI capabilities without standards/playbook intent → docs
     # (e.g. "Folder permission levels"); naming alone still falls to hybrid.
-    if cap_key in {"permissions", "model_viewer", "project_create"} and not industry and not playbook:
+    if cap_key in {"permissions", "model_viewer", "project_create", "workflow"} and not industry and not playbook:
         pq, _, _ = _queries_for("docs")
         return IntentDecision(
             track="docs",
@@ -971,7 +1156,7 @@ def _merge_semantic_decision(
         # 行业术语问（Gateway 等）无明确产品 UI 标记时，不因弱 product 分变 hybrid
         if not re.search(
             r"(?<![A-Za-z])ACC(?![A-Za-z])|(?<![A-Za-z])Docs(?![A-Za-z])|"
-            r"Autodesk|怎么做|如何做|怎样做|how\s+to|configure|set\s+up",
+            r"Autodesk|how\s+to|configure|set\s+up",
             text,
             re.I,
         ):
@@ -1000,9 +1185,9 @@ def _merge_semantic_decision(
         and product
         and not industry
     ):
-        # 纯产品问被弱 playbook 分带偏时，取消 playbook 旗标（后续仍可走 docs）
-        if semantic.playbook_score < cfg.min_track_signal_sim + 0.04:
-            playbook = False
+        # Lexical Docs-only must not be stolen by semantic playbook cross-talk
+        # (transmittal / browsers / file-size).
+        playbook = False
 
     # Final pass: legacy industry-only glossary must not become playbook via
     # semantic playbook/product cross-talk (LandsD / BD / WIP).
@@ -1022,7 +1207,7 @@ def _merge_semantic_decision(
     ):
         if product and not re.search(
             r"(?<![A-Za-z])ACC(?![A-Za-z])|(?<![A-Za-z])Docs(?![A-Za-z])|"
-            r"Autodesk|怎么做|如何做|怎样做|how\s+to|configure|set\s+up",
+            r"Autodesk|how\s+to|configure|set\s+up",
             text,
             re.I,
         ):
@@ -1054,10 +1239,26 @@ def _merge_semantic_decision(
                 else:
                     cap_template = sem_cap
             else:
-                cap_template = min(
-                    (cap_template, sem_cap),
-                    key=lambda item: _CAPABILITY_PRIORITY.index(item.key),
-                )
+                # Semantic permissions must not steal a lexical folder-structure
+                # how-to (otherwise hybrid pins Folder_Permission_Report instead
+                # of Organize Files).
+                if (
+                    cap_template.key == "folder"
+                    and sem_cap.key == "permissions"
+                    and re.search(
+                        r"文件夹结构|文件夾結構|目录结构|目錄結構|"
+                        r"folder\s*(structure|tree|hierarch)",
+                        text,
+                        re.I,
+                    )
+                    and not re.search(r"权限|權限|permission", text, re.I)
+                ):
+                    pass
+                else:
+                    cap_template = min(
+                        (cap_template, sem_cap),
+                        key=lambda item: _CAPABILITY_PRIORITY.index(item.key),
+                    )
 
     # 裸 WIP / 概览问句：null 簇足够强时不落 folder
     if (

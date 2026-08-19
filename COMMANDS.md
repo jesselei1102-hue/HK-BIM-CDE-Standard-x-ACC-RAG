@@ -79,6 +79,26 @@ python -m web_hybrid.app
 与 Streamlit 共用同一套 `HybridOrchestrator`，互不影响。  
 端口占用时可设：`HYBRID_UI_PORT=8790 ./start-ui`
 
+### 1.0c 本地检索协议 API（与 UI 分开）
+
+```bash
+# 推荐：一键入口（有别于 ./start 的 CLI、./start-ui 的演示界面）
+./start-api                         # 启动 http://127.0.0.1:8788
+./start-api retrieve "WIP 是什么"   # 只检索（写 SQLite 日志）
+./start-api ask "如何设置文件夹权限"
+./start-api gold                    # gold：headline 路由 / Recall@k / MRR（不含追问）
+./start-api harvest                 # 未标注问法写入 SQLite（生产日志侧）
+./start-api logs-analyze            # 挖空召回 / 长尾 / 延迟，提出回灌候选
+./start-api logs                    # 最近请求日志
+./start-api health
+
+# 或手动：
+uvicorn api.app:app --host 127.0.0.1 --port 8788
+# python -m api retrieve "WIP 是什么"
+```
+
+`GET /health` · `POST /v1/retrieve`（只检索）· `POST /v1/ask`（检索+生成）· `GET /v1/logs?limit=20`（本地请求日志）。端口 8788，避免与 UI 的 8787 冲突。日志写入 `.rag_data/query_logs.sqlite`。换端口：`RAG_API_PORT=8791 ./start-api`。
+
 评测多轮改写与重检索：
 
 ```bash
@@ -255,6 +275,17 @@ python scripts/eval_conversation.py --cases eval/conversation_cases.jsonl
 python scripts/build_orchestrator_route_index.py --rebuild   # 语义路由索引
 python scripts/eval_capability_routing.py   # semantic vs legacy A/B（需先 build 路由索引）
 python scripts/eval_capability_routing.py --cases eval/capability_routing_cases.jsonl
+
+python eval/eval_gold.py                         # gold：路由 + Recall@k + MRR
+# 等价：./start-api gold
+# GOLD_EVAL_URL=http://127.0.0.1:8788 python eval/eval_gold.py
+# headline 不含 conversation（「那子文件夹呢？」这类无上文追问）
+# hybrid 额外报 evidence hit-rate（0/2、1/2、2/2），不只看 AND pass/fail
+# misses 分 [known_fail] / [new] / [conversation]，别把已知失败读成新退化
+# eval_class=lang_swap：中文问 hk_cde、英文问 playbook，压测路由是否拿语言当捷径
+python eval/harvest_unlabeled.py                 # 未标注流量 → SQLite
+python eval/analyze_logs.py                      # 生产日志模式挖掘
+# 等价：./start-api harvest && ./start-api logs-analyze
 # RAG_SEMANTIC_ROUTER=on|shadow|off  切换语义路由模式（默认 shadow）
 # RAG_SUGGEST_FOLLOWUPS=true|false   答后显示追问建议（默认 true）
 ```

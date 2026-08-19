@@ -17,6 +17,7 @@ from rag.industry_hk.source_family import (
     normalize_title,
     resolve_source_family,
 )
+from rag.orchestrator.classify import is_devb_naming_section_intent
 from rag.orchestrator.industry_prefer import prefer_industry_chunks
 from rag.retrieval import (
     HybridRetriever,
@@ -229,7 +230,7 @@ def _load_keyword_section_pins(
     """Pin canonical sections for common Chinese / keyword intents."""
     q = query or ""
     url_needles: list[str] = []
-    if re.search(r"naming|命名|Information\s+Container|federation", q, re.I):
+    if is_devb_naming_section_intent(q):
         url_needles.append("federation_and_bim_model_naming")
     if re.search(r"\bLOIN\b|level of information need|信息需求|資訊需求", q, re.I):
         url_needles.append("level_of_information_need")
@@ -323,9 +324,7 @@ def _family_rerank(query: str, chunks: list[RetrievedChunk]) -> list[RetrievedCh
     family = resolve_source_family(query)
     explicit = extract_explicit_section_title(query)
     explicit_n = normalize_title(explicit) if explicit else ""
-    naming_intent = bool(
-        re.search(r"naming|命名|Information\s+Container|federation", query or "", re.I)
-    )
+    naming_intent = is_devb_naming_section_intent(query or "")
     scored: list[tuple[float, int, RetrievedChunk]] = []
     for index, chunk in enumerate(chunks):
         score = float(chunk.score or 0.0)
