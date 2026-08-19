@@ -134,6 +134,35 @@ def test_devb_naming_intent_still_pins_naming_chapter() -> None:
     )
 
 
+def test_gbp_submission_does_not_append_assignment_matrix_hint() -> None:
+    from rag.orchestrator.classify import (
+        IntentDecision,
+        is_gbp_statutory_intent,
+    )
+    from rag.orchestrator.pipeline import HybridOrchestrator
+
+    q = "怎么用BIM做GBP Submission"
+    assert is_gbp_statutory_intent(q)
+    assert not is_gbp_statutory_intent("BIM Manager 的职责是什么")
+    decision = IntentDecision(
+        track="hk_cde",
+        capability="roles",
+        product_query=None,
+        industry_query=q,
+        playbook_query=None,
+        has_product_signal=False,
+        has_industry_signal=True,
+        has_playbook_signal=False,
+        reason="semantic_hk_cde",
+        routing_source="semantic",
+        semantic_hint="BIM Manager Information Manager assignment matrix",
+    )
+    orch = HybridOrchestrator.__new__(HybridOrchestrator)
+    retrieved = orch._retrieval_query(q, decision, q)
+    assert retrieved == q
+    assert "assignment matrix" not in retrieved.lower()
+
+
 def test_industry_rewrite_beats_semantic_hint_on_industry_track() -> None:
     from rag.orchestrator.classify import IntentDecision, rewrite_industry_overview_query
     from rag.orchestrator.pipeline import HybridOrchestrator

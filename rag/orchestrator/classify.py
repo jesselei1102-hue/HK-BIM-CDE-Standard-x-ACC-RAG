@@ -594,6 +594,31 @@ _SPECIFIC_SECTION_RE = re.compile(
 )
 
 
+_GBP_STATUTORY_RE = re.compile(
+    r"(?<![A-Za-z])GBP(?![A-Za-z])|"
+    r"General\s+Building\s+Plans?|"
+    r"法定图则|法定圖則|"
+    r"ADV-?34",
+    re.I,
+)
+_GBP_ROLES_OVERRIDE_RE = re.compile(
+    r"Assignment\s*Matrix|Information\s*Manager|"
+    r"Project\s*Information\s*Functions|"
+    r"职责矩阵|職責矩陣",
+    re.I,
+)
+
+
+def is_gbp_statutory_intent(query: str) -> bool:
+    """GBP / 法定图则 / ADV-34：屋宇署图则提交，不是 BIM Manager 职责矩阵。"""
+    text = query or ""
+    if not _GBP_STATUTORY_RE.search(text):
+        return False
+    if _GBP_ROLES_OVERRIDE_RE.search(text):
+        return False
+    return True
+
+
 def is_devb_overview_topic(query: str) -> bool:
     """四个协调组成部分 / 编制目标等摘要题，不是 naming 章。"""
     return bool(_DEVB_OVERVIEW_TOPIC_RE.search(query or ""))
@@ -811,6 +836,9 @@ def _append_semantic_hint(question: str, hint: str | None) -> str:
     text = question.strip()
     hint = (hint or "").strip()
     if not hint or hint.casefold() in text.casefold():
+        return text
+    # GBP / 法定图则 must not inherit roles capability hint (assignment matrix).
+    if is_gbp_statutory_intent(text):
         return text
     return f"{text} ({hint})"
 

@@ -358,9 +358,12 @@ Docs 语料默认来自 `output/DOCS/DOCS_help_*.md`（由 `RAG_FILE_GLOB` 控�
 
 | 变量                       | 默认                       | 含义                |
 | ------------------------ | ------------------------ | ----------------- |
-| `OLLAMA_HOST`            | `http://127.0.0.1:11434` | Ollama 地址         |
+| `OLLAMA_HOST`            | `http://127.0.0.1:11434` | Ollama 地址（embedding 始终走这里） |
+| `RAG_LLM_BACKEND`        | `ollama`                 | 生成后端：`ollama` 或 `omlx` |
+| `RAG_OPENAI_BASE_URL`    | `http://127.0.0.1:8000/v1` | oMLX / OpenAI 兼容地址（仅生成） |
+| `RAG_OPENAI_API_KEY`     | `omlx`                   | oMLX 占位 key，本机一般随意 |
 | `RAG_EMBEDDING_MODEL`    | `qwen3-embedding:0.6b`   | 向量模型              |
-| `RAG_LLM_MODEL`          | `qwen3.5:4b`             | 生成模型              |
+| `RAG_LLM_MODEL`          | `qwen3.5:4b`             | 生成模型（oMLX 须改成它列表里的名字） |
 | `RAG_CHUNK_TOKENS`       | `600`                    | 切块目标 token        |
 | `RAG_CHUNK_OVERLAP`      | `100`                    | 切块重叠              |
 | `RAG_TOP_K`              | `3`                      | 单轨默认 top-k        |
@@ -377,6 +380,14 @@ Playbook 专用示例：`PLAYBOOK_CORPUS_DIR`、`PLAYBOOK_DATA_DIR`、`PLAYBOOK_
 
 ```bash
 RAG_LLM_MODEL=qwen3.5:4b python ask.py "问题"
+
+# 生成改走 oMLX（embedding 仍用 Ollama，不必重建索引）
+# 先确认 oMLX 已启动，且 RAG_LLM_MODEL 是 oMLX 里的模型名（curl :8099/v1/models）
+# Qwen 模型须关 thinking：代码已传 chat_template_kwargs.enable_thinking=false；
+# 若 oMLX 模型设置里 enable_thinking 勾了 force，需在 app 里取消 force 锁。
+RAG_LLM_BACKEND=omlx RAG_OPENAI_BASE_URL=http://127.0.0.1:8099/v1 RAG_LLM_MODEL='Qwen3.5-4B-MLX-4bit' python ask.py "WIP 是什么"
+# 或：
+# RAG_LLM_BACKEND=omlx RAG_LLM_MODEL='你的oMLX模型名' ./start-ui
 ```
 
 ---

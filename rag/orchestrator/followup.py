@@ -10,10 +10,9 @@ import json
 import re
 from typing import Any
 
-import ollama
-
 from rag.config import AppConfig, get_config
 from rag.conversation import ConversationSession, ConversationTurn, StandaloneQuery
+from rag.llm import chat
 
 
 _FOLLOWUP_CUE_RE = re.compile(
@@ -229,33 +228,20 @@ def rewrite_followup_query(
         ),
     }
     try:
-        client = ollama.Client(
-            host=app_config.models.ollama_host,
-            timeout=min(45, int(app_config.models.request_timeout_seconds or 60)),
-            trust_env=False,
-        )
-        response = client.chat(
-            model=app_config.models.generation_model,
-            messages=[
+        result = chat(
+            [
                 {"role": "system", "content": _FOLLOWUP_SYSTEM},
                 {
                     "role": "user",
                     "content": json.dumps(user_payload, ensure_ascii=False),
                 },
             ],
-            think=False,
-            options={"temperature": 0.0, "num_predict": 280},
+            config=app_config,
+            max_tokens=280,
+            temperature=0.0,
+            timeout=min(45.0, float(app_config.models.request_timeout_seconds or 60)),
         )
-        message = getattr(response, "message", None)
-        if message is None and isinstance(response, dict):
-            message = response.get("message", {})
-        if isinstance(message, dict):
-            content = message.get("content") or message.get("thinking") or ""
-        else:
-            content = getattr(message, "content", None) or getattr(
-                message, "thinking", None
-            ) or ""
-        data = _extract_json_object(str(content))
+        data = _extract_json_object(result.content)
         if data is None:
             return _fallback_standalone(text, session)
         return _parse_standalone(data, question=text, session=session)

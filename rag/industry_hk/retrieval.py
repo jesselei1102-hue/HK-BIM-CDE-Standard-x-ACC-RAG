@@ -17,7 +17,10 @@ from rag.industry_hk.source_family import (
     normalize_title,
     resolve_source_family,
 )
-from rag.orchestrator.classify import is_devb_naming_section_intent
+from rag.orchestrator.classify import (
+    is_devb_naming_section_intent,
+    is_gbp_statutory_intent,
+)
 from rag.orchestrator.industry_prefer import prefer_industry_chunks
 from rag.retrieval import (
     HybridRetriever,
@@ -232,6 +235,16 @@ def _load_keyword_section_pins(
     url_needles: list[str] = []
     if is_devb_naming_section_intent(q):
         url_needles.append("federation_and_bim_model_naming")
+    if is_gbp_statutory_intent(q):
+        url_needles.extend(
+            [
+                "bim_file_submission_requirements",
+                "statutory_submission_approval_process_with_bim",
+                "bd_adv34_bim_submissions",
+                "staged_submission_of_essential_information_on_gbp",
+                "bd_adm19_processing_of_plan_submissions",
+            ]
+        )
     if re.search(r"\bLOIN\b|level of information need|信息需求|資訊需求", q, re.I):
         url_needles.append("level_of_information_need")
     if re.search(r"level of documentation|\bDOC\b|文档等级|文檔等級", q, re.I):
@@ -325,6 +338,7 @@ def _family_rerank(query: str, chunks: list[RetrievedChunk]) -> list[RetrievedCh
     explicit = extract_explicit_section_title(query)
     explicit_n = normalize_title(explicit) if explicit else ""
     naming_intent = is_devb_naming_section_intent(query or "")
+    gbp_intent = is_gbp_statutory_intent(query or "")
     scored: list[tuple[float, int, RetrievedChunk]] = []
     for index, chunk in enumerate(chunks):
         score = float(chunk.score or 0.0)
@@ -370,6 +384,18 @@ def _family_rerank(query: str, chunks: list[RetrievedChunk]) -> list[RetrievedCh
             score += 3.0
         if loin_intent and "appendix_" in url:
             score -= 1.0
+        if gbp_intent:
+            if doc_id in {
+                "bd_bimgbps_2019",
+                "cic_statutory_plans_2020",
+                "bd_adv34",
+                "bd_adm19",
+            }:
+                score += 3.0
+            if doc_id == "bd_bimgbps_2019":
+                score += 1.5
+            if "assignment_matrix" in url or doc_id == "cic_zcp_bimip_v15":
+                score -= 2.0
         if family:
             if doc_id in family.doc_ids:
                 score += 3.5 if family.prefer_shadow else 1.8

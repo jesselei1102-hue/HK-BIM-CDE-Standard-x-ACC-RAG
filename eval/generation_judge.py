@@ -6,9 +6,8 @@ import json
 import re
 from typing import Any
 
-import ollama
-
 from rag.config import get_config
+from rag.llm import chat
 
 _VALID_CORRECTNESS = frozenset({"pass", "fail"})
 _VALID_COMPLETENESS = frozenset({"pass", "partial", "fail"})
@@ -159,11 +158,6 @@ def judge_generation(
     """Return methodology §3.2 judge block."""
     config = get_config()
     model = judge_model or __import__("os").getenv("RAG_JUDGE_MODEL") or config.models.generation_model
-    client = ollama.Client(
-        host=config.models.ollama_host,
-        timeout=config.models.request_timeout_seconds,
-        trust_env=False,
-    )
     track_hint = ""
     if expect_track and expect_track != predicted_track:
         track_hint = (
@@ -178,20 +172,18 @@ def judge_generation(
         f"系统回答：\n{answer}\n"
     )
     def _call(extra: str = "") -> str:
-        response = client.chat(
-            model=model,
-            messages=[
+        result = chat(
+            [
                 {"role": "system", "content": JUDGE_SYSTEM + extra},
                 {"role": "user", "content": user},
             ],
-            think=False,
-            format="json",
-            options={"temperature": 0.0, "num_predict": 500},
+            config=config,
+            max_tokens=500,
+            temperature=0.0,
+            json_mode=True,
+            model=model,
         )
-        message = response.get("message") if isinstance(response, dict) else getattr(response, "message", None)
-        if isinstance(message, dict):
-            return (message.get("content") or message.get("thinking") or "").strip()
-        return (getattr(message, "content", None) or getattr(message, "thinking", None) or "").strip()
+        return result.content
 
     last_error: Exception | None = None
     content = ""

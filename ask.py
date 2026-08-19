@@ -97,6 +97,16 @@ def ask_once(
         print(f"validation: {'ok' if result.validation_ok else 'failed'}")
     if result.answer is not None and result.answer.model:
         print(f"生成方式：{result.answer.model}")
+        if result.answer.finish_reason:
+            print(f"finish_reason：{result.answer.finish_reason}")
+    latency = result.debug.latency_ms or {}
+    if latency:
+        retrieve_s = float(latency.get("retrieve") or 0) / 1000.0
+        generate_s = float(latency.get("generate") or 0) / 1000.0
+        total_s = float(latency.get("total") or 0) / 1000.0
+        print(
+            f"耗时：检索 {retrieve_s:.1f}s | 生成 {generate_s:.1f}s | 合计 {total_s:.1f}s"
+        )
     if result.track == "hybrid" and result.merged is not None:
         for item in result.merged.tracked:
             if item.track == "playbook" and "1_cde_四容器概念回顧" in item.chunk.source_url:
@@ -194,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     playbook_config = get_playbook_config()
     print(
         f"模型：{docs_config.models.generation_model} | "
+        f"backend={docs_config.models.llm_backend} | "
         f"Embedding：{docs_config.models.embedding_model} | "
         f"corpus={args.corpus} | lang={args.lang} | "
         f"nlp_coarse={docs_config.retrieval.nlp_coarse_enabled} | "

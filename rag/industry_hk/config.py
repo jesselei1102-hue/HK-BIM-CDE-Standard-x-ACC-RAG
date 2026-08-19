@@ -15,6 +15,7 @@ from rag.config import (
     _env_float,
     _env_int,
     _env_path,
+    model_config_from_env,
 )
 
 from .paths import (
@@ -126,15 +127,7 @@ def get_industry_hk_config() -> IndustryHKConfig:
             priority_filter=priority_filter,
             ingest_scope=scope,
         ),
-        models=ModelConfig(
-            ollama_host=os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434"),
-            embedding_model=os.getenv(
-                "RAG_EMBEDDING_MODEL", "qwen3-embedding:0.6b"
-            ),
-            generation_model=os.getenv("RAG_LLM_MODEL", "qwen3.5:4b"),
-            embedding_batch_size=_env_int("RAG_EMBEDDING_BATCH_SIZE", 32),
-            request_timeout_seconds=_env_float("RAG_REQUEST_TIMEOUT", 120.0),
-        ),
+        models=model_config_from_env(),
         chunks=ChunkConfig(
             target_tokens=_env_int("RAG_CHUNK_TOKENS", 600),
             overlap_tokens=_env_int("RAG_CHUNK_OVERLAP", 100),

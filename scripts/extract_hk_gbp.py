@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""抽取 BD BIM GBP Submission 指南到 output/HK Standard/HK GBP/。
+"""抽取 BD BIM GBP Submission 指南到 hk_cde corpus。
 
 源文件：Guidelines for using Building Information Modelling in
 General Building Plans Submission（BIMGBPS_e.pdf）。
-独立于 hk_cde 主语料门禁，仅产出本地 Markdown + manifest。
+PDF 副本落在 output/HK Standard/HK GBP/；Markdown 写入
+knowledge/industry/hk_cde/corpus/bd_bimgbps_2019/ 供 ingest 收录。
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from rag.industry_hk.extract_utils import (  # noqa: E402
     slugify,
     utc_now,
 )
+from rag.industry_hk.paths import HK_CORPUS_DIR, section_url  # noqa: E402
 
 OUT_DIR = PROJECT_ROOT / "output" / "HK Standard" / "HK GBP"
 CORPUS_DIR = OUT_DIR / "corpus"
@@ -126,9 +128,7 @@ def _render_md(
         "lifecycle_stage": "statutory",
         "priority": priority,
         "language": "en",
-        "source_url": (
-            f"hkstd://{DOC['doc_id']}/{section_id}"
-        ),
+        "source_url": section_url(DOC["doc_id"], section_id),
     }
     yaml_block = yaml.safe_dump(
         frontmatter, allow_unicode=True, sort_keys=False
@@ -140,9 +140,11 @@ def extract(*, source: Path, dry_run: bool) -> dict:
     if not source.is_file():
         raise FileNotFoundError(f"缺少 PDF：{source}")
 
+    hk_corpus_dir = HK_CORPUS_DIR / DOC["doc_id"]
     if not dry_run:
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         CORPUS_DIR.mkdir(parents=True, exist_ok=True)
+        hk_corpus_dir.mkdir(parents=True, exist_ok=True)
         if source.resolve() != LOCAL_SOURCE.resolve():
             shutil.copy2(source, LOCAL_SOURCE)
 
@@ -180,9 +182,10 @@ def extract(*, source: Path, dry_run: bool) -> dict:
             body=body,
             source_file=rel,
         )
-        out_path = CORPUS_DIR / f"{section_id}.md"
+        out_path = hk_corpus_dir / f"{section_id}.md"
         if not dry_run:
             out_path.write_text(md, encoding="utf-8")
+            (CORPUS_DIR / f"{section_id}.md").write_text(md, encoding="utf-8")
         written += 1
         if priority == "high":
             high += 1
@@ -250,7 +253,7 @@ def _write_readme(result: dict) -> None:
             "python scripts/extract_hk_gbp.py",
             "```",
             "",
-            "说明：本目录目前独立存放，未自动并入 `knowledge/industry/hk_cde` 向量库。",
+            "说明：hk_cde 语料在 `knowledge/industry/hk_cde/corpus/bd_bimgbps_2019/`。",
             "",
         ]
     )
@@ -274,8 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     payload = {
         "generated_at": utc_now(),
         "note": (
-            "Standalone extract under output/HK Standard/HK GBP/. "
-            "Not part of hk_cde page_ledger gate."
+            "Supplement to hk_cde corpus under knowledge/industry/hk_cde/corpus/"
+            "bd_bimgbps_2019/. Not part of extract_hk_cde_pdfs page_ledger gate."
         ),
         "source": result,
     }

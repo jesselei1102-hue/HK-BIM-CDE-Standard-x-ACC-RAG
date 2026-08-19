@@ -57,6 +57,31 @@ class ModelConfig:
     generation_model: str = "qwen3.5:4b"
     embedding_batch_size: int = 32
     request_timeout_seconds: float = 120.0
+    # Generation only. Embedding always uses Ollama (existing Chroma vectors).
+    llm_backend: str = "ollama"  # ollama | omlx
+    openai_base_url: str = "http://127.0.0.1:8000/v1"
+    openai_api_key: str = "omlx"
+
+
+def model_config_from_env() -> ModelConfig:
+    """Shared model env for Docs / HK / Playbook tracks."""
+    backend = os.getenv("RAG_LLM_BACKEND", "ollama").strip().lower()
+    if backend in {"mlx", "openai"}:
+        backend = "omlx"
+    if backend not in {"ollama", "omlx"}:
+        raise ValueError("RAG_LLM_BACKEND 必须是 ollama 或 omlx")
+    return ModelConfig(
+        ollama_host=os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434"),
+        embedding_model=os.getenv("RAG_EMBEDDING_MODEL", "qwen3-embedding:0.6b"),
+        generation_model=os.getenv("RAG_LLM_MODEL", "qwen3.5:4b"),
+        embedding_batch_size=_env_int("RAG_EMBEDDING_BATCH_SIZE", 32),
+        request_timeout_seconds=_env_float("RAG_REQUEST_TIMEOUT", 120.0),
+        llm_backend=backend,
+        openai_base_url=os.getenv(
+            "RAG_OPENAI_BASE_URL", "http://127.0.0.1:8000/v1"
+        ),
+        openai_api_key=os.getenv("RAG_OPENAI_API_KEY", "omlx"),
+    )
 
 
 @dataclass(frozen=True)
@@ -209,15 +234,7 @@ def get_config() -> AppConfig:
             ),
             file_glob=os.getenv("RAG_FILE_GLOB", "DOCS_help_*.md"),
         ),
-        models=ModelConfig(
-            ollama_host=os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434"),
-            embedding_model=os.getenv(
-                "RAG_EMBEDDING_MODEL", "qwen3-embedding:0.6b"
-            ),
-            generation_model=os.getenv("RAG_LLM_MODEL", "qwen3.5:4b"),
-            embedding_batch_size=_env_int("RAG_EMBEDDING_BATCH_SIZE", 32),
-            request_timeout_seconds=_env_float("RAG_REQUEST_TIMEOUT", 120.0),
-        ),
+        models=model_config_from_env(),
         chunks=ChunkConfig(
             target_tokens=_env_int("RAG_CHUNK_TOKENS", 600),
             overlap_tokens=_env_int("RAG_CHUNK_OVERLAP", 100),

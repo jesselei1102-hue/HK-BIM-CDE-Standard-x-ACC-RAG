@@ -263,7 +263,7 @@ python scripts/benchmark_ask.py --corpus hk_cde
 ### Dependencies
 
 - Python 3.11+
-- [Ollama](https://ollama.com/) for local generation + embedding (defaults in `rag/config.py`)
+- [Ollama](https://ollama.com/) for local **embedding** (and default generation). Optional: [oMLX](https://omlx.ai/) for generation via `RAG_LLM_BACKEND=omlx`.
 - Built indexes (HK + Playbook ship from committed Markdown; Docs requires your own help corpus)
 
 ```bash

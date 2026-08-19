@@ -16,6 +16,7 @@ STATUTORY_DIR = (
     / "CIC BIM Standards for Preparation of Statutory Plan Submissions Dec2020"
 )
 BD_LANDSD_DIR = HK_SOURCES_DIR / "BD_LandsD"
+HK_GBP_DIR = HK_SOURCES_DIR / "HK GBP"
 GENERAL_2024_DIR = CIC_STANDARD_DIR / "CIC BIM Standards General 2024"
 
 
@@ -368,6 +369,19 @@ SOURCE_REGISTRY: tuple[SourceSpec, ...] = (
         publication_year=2023,
         extract=False,
         notes="Extracted by scripts/extract_hk_bd_landsd.py",
+    ),
+    SourceSpec(
+        doc_id="bd_bimgbps_2019",
+        relative_path=str((HK_GBP_DIR / "BIMGBPS_e.pdf").relative_to(PROJECT_ROOT)),
+        kind="pdf",
+        authority_prefix="BD BIM GBP Submission Guidelines 2019",
+        authority_type="statutory",
+        normative_weight="guidance",
+        discipline="statutory_submission",
+        lifecycle_stage="statutory",
+        publication_year=2019,
+        extract=False,
+        notes="Extracted by scripts/extract_hk_gbp.py",
     ),
 )
 

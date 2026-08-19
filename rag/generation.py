@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
-
-import ollama
 
 from .answer_language import (
     empty_hybrid_answer,
@@ -15,6 +12,7 @@ from .answer_language import (
     resolve_answer_language,
 )
 from .config import AppConfig, get_config
+from .llm import chat
 from .orchestrator.merge import MergedContexts, format_partitioned_context
 from .retrieval import RetrievedChunk, format_context
 
@@ -166,38 +164,6 @@ class Answer:
 
 def _context_token_total(chunks: list[RetrievedChunk]) -> int:
     return sum(int(getattr(chunk, "token_count", 0) or 0) for chunk in chunks)
-
-
-def _ollama_token_counts(response: Any) -> tuple[int | None, int | None]:
-    def _get(name: str) -> int | None:
-        if isinstance(response, dict):
-            value = response.get(name)
-        else:
-            value = getattr(response, name, None)
-        if value is None:
-            return None
-        try:
-            return int(value)
-        except (TypeError, ValueError):
-            return None
-
-    return _get("prompt_eval_count"), _get("eval_count")
-
-
-def _map_finish_reason(response: Any) -> str | None:
-    """Ollama done_reason → eval labels stop | length."""
-    if isinstance(response, dict):
-        raw = response.get("done_reason")
-    else:
-        raw = getattr(response, "done_reason", None)
-    if not raw:
-        return None
-    reason = str(raw).strip().lower()
-    if reason == "stop":
-        return "stop"
-    if reason == "length":
-        return "length"
-    return None
 
 
 def format_token_usage(answer: Answer) -> str:
@@ -408,19 +374,6 @@ def _should_refuse(chunks: list[RetrievedChunk], minimum_similarity: float) -> b
     return True
 
 
-def _extract_content(response: object) -> str:
-    message = getattr(response, "message", None)
-    if message is None and isinstance(response, dict):
-        message = response.get("message", {})
-    if isinstance(message, dict):
-        content = message.get("content") or ""
-        thinking = message.get("thinking") or ""
-    else:
-        content = getattr(message, "content", None) or ""
-        thinking = getattr(message, "thinking", None) or ""
-    return (content or thinking).strip()
-
-
 def generate_answer(
     question: str,
     chunks: list[RetrievedChunk],
@@ -455,15 +408,9 @@ def generate_answer(
     lang_line = language_instruction(resolve_answer_language(question, answer_lang))
     prompt = f"{prompt}\n\n{lang_line}"
 
-    client = ollama.Client(
-        host=app_config.models.ollama_host,
-        timeout=app_config.models.request_timeout_seconds,
-        trust_env=False,
-    )
     # qwen3.5 默认 thinking 会占满输出且 content 为空，RAG 场景关闭思考。
-    response = client.chat(
-        model=app_config.models.generation_model,
-        messages=[
+    result = chat(
+        [
             {"role": "system", "content": prompt},
             {
                 "role": "user",
@@ -476,22 +423,19 @@ def generate_answer(
                 ),
             },
         ],
-        think=False,
-        options={
-            "temperature": 0.0,
-            "num_predict": 900,
-        },
+        config=app_config,
+        max_tokens=900,
+        temperature=0.0,
     )
-    prompt_tokens, completion_tokens = _ollama_token_counts(response)
     return Answer(
         question=question,
-        answer=_extract_content(response),
+        answer=result.content,
         contexts=chunks,
         model=app_config.models.generation_model,
         context_tokens=_context_token_total(chunks),
-        prompt_tokens=prompt_tokens,
-        completion_tokens=completion_tokens,
-        finish_reason=_map_finish_reason(response),
+        prompt_tokens=result.prompt_tokens,
+        completion_tokens=result.completion_tokens,
+        finish_reason=result.finish_reason,
     )
 
 
@@ -564,14 +508,8 @@ def generate_hybrid_answer(
     lang_line = language_instruction(lang)
     system = f"{_hybrid_system_prompt(lang)}\n\n{lang_line}"
 
-    client = ollama.Client(
-        host=app_config.models.ollama_host,
-        timeout=app_config.models.request_timeout_seconds,
-        trust_env=False,
-    )
-    response = client.chat(
-        model=app_config.models.generation_model,
-        messages=[
+    result = chat(
+        [
             {"role": "system", "content": system},
             {
                 "role": "user",
@@ -585,25 +523,21 @@ def generate_hybrid_answer(
                 ),
             },
         ],
-        think=False,
-        options={
-            "temperature": 0.0,
-            "num_predict": 1800,
-        },
+        config=app_config,
+        max_tokens=1800,
+        temperature=0.0,
     )
-    prompt_tokens, completion_tokens = _ollama_token_counts(response)
     contexts = [item.chunk for item in merged.tracked]
-    raw = _extract_content(response)
-    raw = _apply_weak_track_hedges(raw, weak_tracks, lang)
+    raw = _apply_weak_track_hedges(result.content, weak_tracks, lang)
     return Answer(
         question=question,
         answer=polish_hybrid_answer(raw, lang=lang),
         contexts=contexts,
         model=app_config.models.generation_model,
         context_tokens=_context_token_total(contexts),
-        prompt_tokens=prompt_tokens,
-        completion_tokens=completion_tokens,
-        finish_reason=_map_finish_reason(response),
+        prompt_tokens=result.prompt_tokens,
+        completion_tokens=result.completion_tokens,
+        finish_reason=result.finish_reason,
     )
 
 

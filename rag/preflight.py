@@ -180,10 +180,9 @@ def _check_ollama(config: AppConfig) -> list[CheckResult]:
             detail=f"connected ({config.models.ollama_host})",
         )
     ]
-    required = {
-        config.models.embedding_model,
-        config.models.generation_model,
-    }
+    required = {config.models.embedding_model}
+    if getattr(config.models, "llm_backend", "ollama") == "ollama":
+        required.add(config.models.generation_model)
     missing = sorted(required - installed)
     if missing:
         results.append(
@@ -203,6 +202,44 @@ def _check_ollama(config: AppConfig) -> list[CheckResult]:
             )
         )
     return results
+
+
+def _check_omlx(config: AppConfig) -> list[CheckResult]:
+    models = config.models
+    if getattr(models, "llm_backend", "ollama") != "omlx":
+        return []
+    import requests
+
+    from .llm import _chat_completions_url
+
+    chat_url = _chat_completions_url(models.openai_base_url)
+    models_url = chat_url.rsplit("/", 1)[0].replace("/chat", "") + "/models"
+    try:
+        response = requests.get(
+            models_url,
+            headers={"Authorization": f"Bearer {models.openai_api_key or 'omlx'}"},
+            timeout=5,
+        )
+        response.raise_for_status()
+    except Exception as exc:
+        return [
+            CheckResult(
+                ok=False,
+                label="oMLX",
+                detail=f"cannot connect ({models.openai_base_url}): {exc}",
+                fix="Start oMLX (menu bar or `omlx serve`), then retry",
+            )
+        ]
+    return [
+        CheckResult(
+            ok=True,
+            label="oMLX",
+            detail=(
+                f"connected ({models.openai_base_url}); "
+                f"generation={models.generation_model}"
+            ),
+        )
+    ]
 
 
 def run_preflight(
@@ -304,6 +341,16 @@ def run_preflight(
             models = ModelConfig()
 
         results.extend(_check_ollama(_Shim()))  # type: ignore[arg-type]
+
+    probe = docs_config
+    if probe is None:
+        from .config import model_config_from_env
+
+        class _ModelShim:
+            models = model_config_from_env()
+
+        probe = _ModelShim()  # type: ignore[assignment]
+    results.extend(_check_omlx(probe))  # type: ignore[arg-type]
 
     exit_code = 0 if all(item.ok for item in results) else 1
     return exit_code, results

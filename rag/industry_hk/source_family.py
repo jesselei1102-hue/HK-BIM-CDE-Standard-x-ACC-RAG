@@ -177,8 +177,13 @@ def resolve_source_family(query: str) -> FamilyMatch | None:
     text = query or ""
     for pattern, match in _FAMILY_PATTERNS:
         if pattern.search(text):
-            if _IMPLEMENTATION_INTENT_RE.search(text) and match.doc_ids[0] != "cic_zcp_bimip_v15":
+            if (
+                _IMPLEMENTATION_INTENT_RE.search(text)
+                and match.doc_ids[0] != "cic_zcp_bimip_v15"
+                and "cic_statutory_plans_2020" not in match.doc_ids
+            ):
                 # Prefer ZCP as implementation reference when config intent is clear.
+                # Do not steal GBP / statutory-plan queries onto the ZCP case study.
                 zcp = FamilyMatch(
                     ("cic_zcp_bimip_v15", *match.doc_ids),
                     ("case_study", *match.authority_types),
